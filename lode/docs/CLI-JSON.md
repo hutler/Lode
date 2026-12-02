@@ -133,6 +133,10 @@ distinct blobs fetched from the server. `bytes_downloaded` is the content receiv
 server and `bytes_reused` the content found locally instead: the shared cache, and for
 large files the chunks already in the workspace or left by an interrupted run (0.3).
 
+To resume an interrupted checkout, use the original server URL (including its path prefix),
+depot, branch and workspace directory. A different target returns `already_a_workspace` and
+leaves the partial checkout available for a retry.
+
 ### `lode init <url>/<depot> [--template T] [--dry-run] [-m MSG]`
 
 Run in the folder to import. `{"depot","server","workspace","template","rev","files","resumed"}`:

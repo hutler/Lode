@@ -69,6 +69,11 @@ pub(crate) fn split_target(ctx: &Ctx, target: &str) -> OpResult<(ServerUrl, Stri
     }
 }
 
+/// The client drops one trailing slash before appending its API path to a parsed URL.
+fn server_base(url: &ServerUrl) -> &str {
+    url.as_str().strip_suffix('/').unwrap_or(url.as_str())
+}
+
 /// Fetches the full manifest at `rev` for `view` and returns it with the access epoch.
 pub async fn full_manifest(
     client: &Client,
@@ -93,7 +98,6 @@ pub async fn checkout(ctx: &Ctx, args: CheckoutArgs) -> OpResult<Value> {
         exclude: args.exclude.clone(),
     };
     view.compile()?;
-    let client = ctx.client(&server)?;
 
     let init = WorkspaceInit {
         server_url: server.to_string(),
@@ -103,15 +107,11 @@ pub async fn checkout(ctx: &Ctx, args: CheckoutArgs) -> OpResult<Value> {
     };
     let dot_lode = dir.join(lode_workspace::layout::DOT_LODE);
     let resuming = dot_lode.join(lode_workspace::layout::DB_FILE).is_file();
-    let mut ws = if resuming {
+    let (mut ws, _lock, client) = if resuming {
         let mut ws = Workspace::open(&lode_workspace::paths::canonical(&dir)?)?;
-        // A checkout that never finished has no synced revision; one stopped while the
-        // workspace was being created has no configuration yet either.
-        let configured = ws.db().config(keys::DEPOT)?;
-        let same = configured.as_deref() == Some(depot.as_str())
-            && ws.db().config(keys::BRANCH)?.as_deref() == Some(args.branch.as_str());
-        let finished = ws.db().config(keys::SYNCED_REV)?.is_some();
-        if finished || !(same || configured.is_none()) {
+        let lock = ws.lock()?;
+        let db = ws.db();
+        if db.config(keys::SYNCED_REV)?.is_some() {
             return Err(OpError::failed(
                 "already_a_workspace",
                 format!(
@@ -120,11 +120,32 @@ pub async fn checkout(ctx: &Ctx, args: CheckoutArgs) -> OpResult<Value> {
                 ),
             ));
         }
-        if configured.is_none() {
-            ws.initialize(&init)?;
+        match (
+            db.config(keys::SERVER_URL)?,
+            db.config(keys::DEPOT)?,
+            db.config(keys::BRANCH)?,
+        ) {
+            // Creation stopped before the transaction that binds the workspace to its target.
+            (None, None, None) => ws.initialize(&init)?,
+            (Some(url), Some(name), Some(branch))
+                if name == depot
+                    && branch == args.branch
+                    && ctx
+                        .parse_server(&url)
+                        .is_ok_and(|saved| server_base(&saved) == server_base(&server)) => {}
+            _ => {
+                return Err(OpError::failed(
+                    "already_a_workspace",
+                    format!(
+                        "Resume checkout in {} with its original server, depot and branch.",
+                        dir.display()
+                    ),
+                ))
+            }
         }
-        ws
+        (ws, lock, ctx.client(&server)?)
     } else {
+        let client = ctx.client(&server)?;
         // Only a `.lode` left by a checkout stopped before its database existed may be here.
         if dir.exists()
             && std::fs::read_dir(&dir)?
@@ -139,12 +160,12 @@ pub async fn checkout(ctx: &Ctx, args: CheckoutArgs) -> OpResult<Value> {
         // Ask the server first, so a wrong depot or branch leaves nothing behind.
         let head = client.branch(&depot, &args.branch).await?.head_rev;
         let mut ws = Workspace::create(&dir, &init)?;
+        let lock = ws.lock()?;
         crate::crash::point("checkout.created");
         ws.db_mut()
             .write(|tx| tx.set_config(CHECKOUT_REV, &head.to_string()))?;
-        ws
+        (ws, lock, client)
     };
-    let _lock = ws.lock()?;
 
     let rev = match ws.db().config_u64(CHECKOUT_REV)? {
         Some(r) => r,

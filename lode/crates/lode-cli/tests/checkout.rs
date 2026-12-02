@@ -247,6 +247,67 @@ async fn an_interrupted_checkout_resumes() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn interrupted_checkout_only_resumes_from_its_original_server() {
+    use lode_workspace::{db::keys, Workspace};
+
+    let server = server_with_depot().await;
+    server
+        .commit_files("game", "main", &[("a", b"first"), ("b", b"second")])
+        .await;
+    let ws = ws_for(&server);
+    let url = format!("{}/game", server.url());
+    ws.cmd()
+        .env("LODE_TEST_EXIT_AFTER_FILES", "1")
+        .args(["checkout", &url])
+        .assert()
+        .code(9);
+
+    let root = ws.root().join("game");
+    let snapshot = || {
+        let partial = Workspace::open(&root).unwrap();
+        let db = partial.db();
+        let config = [
+            keys::SERVER_URL,
+            keys::DEPOT,
+            keys::BRANCH,
+            keys::SYNCED_REV,
+            lode_ops::cmd::checkout::CHECKOUT_REV,
+        ]
+        .map(|key| db.config(key).unwrap());
+        let files: Vec<_> = tree(&root)
+            .into_iter()
+            .map(|path| {
+                let bytes = std::fs::read(root.join(&path)).unwrap();
+                (path, bytes)
+            })
+            .collect();
+        (config, db.files().unwrap(), files)
+    };
+    let before = snapshot();
+    let other = server_with_depot().await;
+    other.requests().clear();
+    server.requests().clear();
+    for wrong_base in [
+        other.url().to_owned(),
+        format!("{}/other-prefix", server.url()),
+    ] {
+        let (exit, error) = ws.json_status(&["--server", &wrong_base, "checkout", "game"]);
+        assert_eq!(exit, 1, "{error}");
+        assert_eq!(error["error"]["code"], "already_a_workspace");
+        assert_eq!(snapshot(), before);
+    }
+    assert!(other.requests().all().is_empty());
+    assert!(server.requests().all().is_empty());
+
+    let equivalent_url = format!("{}/./game", server.url());
+    let result = ws.json(&["checkout", &equivalent_url]);
+    assert_eq!(result["resumed"], true);
+    assert_eq!(result["fetched"], 1);
+    assert_eq!(std::fs::read(root.join("a")).unwrap(), b"first");
+    assert_eq!(std::fs::read(root.join("b")).unwrap(), b"second");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn the_view_adds_and_removes_exactly_its_files() {
     let server = server_with_depot().await;
     server
