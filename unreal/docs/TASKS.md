@@ -16,7 +16,7 @@ Re-read this file just before you edit it, change only your own row, and save at
 | T08 | [Rename, copy and resolve](#t08-rename-copy-and-resolve) | T05 | in progress | Claude | Code and tests written; not yet built (needs Unreal Engine on the PC) |
 | T09 | [Changelists and shelves](#t09-changelists-and-shelves) | T06, T08 | in progress | Claude | Code and tests written; not yet built (needs Unreal Engine on the PC) |
 | T10 | [End-to-end tests with real Lode](#t10-end-to-end-tests-with-real-lode) | T09, and lode M3 | in progress | Claude | Tests and server script written; three Windows runs pending |
-| T11 | [Packaging and guide](#t11-packaging-and-guide) | T10 | in progress | Claude | Guide, troubleshooting and build scripts written; zips wait for a build |
+| T11 | [Packaging and guide](#t11-packaging-and-guide) | T10 | in progress | Claude | [Win64 release for UE 5.8.4](https://github.com/hutler/Lode/releases/tag/unreal-v0.1.0) includes the illustrated guide. Verified a material submit from a clean Blueprint project with Lode 0.5.2. An independent reader walkthrough remains open. |
 
 ## Order
 
