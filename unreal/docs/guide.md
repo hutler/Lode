@@ -40,12 +40,14 @@ From the folder containing your `.uproject`, run `lode whoami` and `lode status`
 
 ### Get a plugin ZIP for your engine build
 
-If a teammate has built `LodeSourceControl-UE5.8-Win64.zip` with the same engine build you use, go straight to **Install in your project**. Otherwise, build the ZIP once on a Windows machine with Git, UE 5.8 and the Visual Studio C++ toolchain. The verified build used Visual Studio 2022 Build Tools, MSVC 14.44 and the Windows SDK 10.0.26100.0. [Epic's Visual Studio setup guide](https://dev.epicgames.com/documentation/en-us/unreal-engine/setting-up-visual-studio-development-environment-for-cplusplus-projects-in-unreal-engine?application_version=5.8).
+For Unreal Engine **5.8.4** from the Epic Games Launcher on Windows x64, download the ready-built plugin and continue with **Install in your project** below. [Download Lode 0.1.0 for UE 5.8.4 (Win64 ZIP)](https://github.com/hutler/Lode/releases/download/unreal-v0.1.0/LodeSourceControl-UE5.8.4-Win64.zip).
+
+For a different UE 5.8 build, use a ZIP built with your team's engine installation or build one on a Windows machine with Git, UE 5.8 and the Visual Studio C++ toolchain. The verified build used Visual Studio 2022 Build Tools, MSVC 14.44 and the Windows SDK 10.0.26100.0. [Epic's Visual Studio setup guide](https://dev.epicgames.com/documentation/en-us/unreal-engine/setting-up-visual-studio-development-environment-for-cplusplus-projects-in-unreal-engine?application_version=5.8).
 
 In PowerShell, start in a directory **outside** your game project. Set `$engine` to the installation folder that contains the `Engine` directory.
 
 ```powershell
-git clone --depth 1 https://github.com/hutler/Lode.git
+git clone --branch unreal-v0.1.0 --depth 1 https://github.com/hutler/Lode.git
 Set-Location .\Lode
 $engine = 'C:\Program Files\Epic Games\UE_5.8'
 .\unreal\Scripts\BuildPlugin.ps1 -Engine $engine
