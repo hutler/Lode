@@ -1,13 +1,13 @@
 # Lode for Unreal: guide
 
-This guide takes you from a clean machine to submitting an asset from the Unreal Editor with Lode. It covers Unreal Engine 5.8 on Windows; Linux and macOS work the same way with the paths changed.
+Install Lode in a Blueprint or C++ project, connect the editor to your depot and submit your first asset. The steps and screenshots below use Unreal Engine 5.8.4 on Windows x64 and Lode 0.5.2.
 
 If something goes wrong, see [troubleshooting.md](troubleshooting.md).
 
 ## 1. What you need
 
-- Unreal Engine 5.8.
-- The `lode` command, version 0.2.0 or later. Install it from the Lode release page (the Windows installer puts `lode` on `PATH`). Check with `lode --version` in a new terminal.
+- Install Unreal Engine 5.8 and open your project once to confirm it works.
+- Install the Lode client. For the tested version, download and run `lode-0.5.2-x64.msi` from the [Lode 0.5.2 release](https://github.com/hutler/Lode/releases/tag/lode-v0.5.2). Open a new PowerShell window and run `lode --version`.
 - A Lode server you can reach, and a user on it. Ask whoever runs the server for its address (such as `https://lode.example.com`) and for a token, or a name and password.
 
 ## 2. Put the project in a Lode workspace
@@ -21,10 +21,11 @@ lode login https://lode.example.com
 lode checkout https://lode.example.com/game C:\Work\Game
 ```
 
-**You are adding an existing project to a new depot.** From the project folder, create the depot with the Unreal template (needs a server administrator):
+**You are adding an existing project to a new depot.** Sign in with an account that can create depots. From the directory containing the `.uproject`, import the project with the Unreal template.
 
 ```
 cd C:\Work\Game
+lode login https://lode.example.com
 lode init https://lode.example.com/game --template unreal -m "Import"
 ```
 
@@ -33,19 +34,62 @@ The template writes two files that every Unreal depot should have:
 - `.lodeignore` leaves out `Binaries/`, `Intermediate/`, `Saved/`, `DerivedDataCache/` and other generated folders.
 - `.lodeconfig` marks `.uasset` and `.umap` files as needing a lock. Lode keeps those files read-only on disk until you lock them, because binary assets cannot be merged.
 
-## 3. Install the plugin
+From the folder containing your `.uproject`, run `lode whoami` and `lode status`. Check the account, server and branch before opening the editor.
 
-1. Unzip `LodeSourceControl-UE5.x-Win64.zip` (matching your engine version).
-2. Copy the `LodeSourceControl` folder into your project's `Plugins` folder, so that `Plugins/LodeSourceControl/LodeSourceControl.uplugin` exists. To use it in every project, copy it to `Engine/Plugins/Marketplace` instead.
-3. Start the editor. If it asks to enable the plugin, say yes.
+## 3. Install the plugin on Windows
+
+### Get a plugin ZIP for your engine build
+
+If a teammate has built `LodeSourceControl-UE5.8-Win64.zip` with the same engine build you use, go straight to **Install in your project**. Otherwise, build the ZIP once on a Windows machine with Git, UE 5.8 and the Visual Studio C++ toolchain. The verified build used Visual Studio 2022 Build Tools, MSVC 14.44 and the Windows SDK 10.0.26100.0. [Epic's Visual Studio setup guide](https://dev.epicgames.com/documentation/en-us/unreal-engine/setting-up-visual-studio-development-environment-for-cplusplus-projects-in-unreal-engine?application_version=5.8).
+
+In PowerShell, start in a directory **outside** your game project. Set `$engine` to the installation folder that contains the `Engine` directory.
+
+```powershell
+git clone --depth 1 https://github.com/hutler/Lode.git
+Set-Location .\Lode
+$engine = 'C:\Program Files\Epic Games\UE_5.8'
+.\unreal\Scripts\BuildPlugin.ps1 -Engine $engine
+```
+
+Wait for `Built ...LodeSourceControl-UE5.8-Win64.zip`. The archive is in `unreal\Build`. Teammates can install this ZIP directly, including in Blueprint-only projects.
+
+### Install in your project
+
+1. Close the editor. Locate your `.uproject` in File Explorer. Create a folder named `Plugins` next to it if needed.
+2. Extract the ZIP to a temporary directory. Find the **`LodeSourceControl-UE5.8` folder containing `LodeSourceControl.uplugin`**. Copy that entire folder into `Plugins` and rename the copy to **`LodeSourceControl`**.
+3. Check the layout before you open the project. Both the descriptor and the compiled editor DLL should be present.
+
+```text
+Game/
+├── Game.uproject
+└── Plugins/
+    └── LodeSourceControl/
+        ├── LodeSourceControl.uplugin
+        └── Binaries/Win64/UnrealEditor-LodeSourceControl.dll
+```
+
+4. Open the `.uproject` in the same engine build. Go to **Edit > Plugins > Installed > Source Control**. The box next to **Lode** should be checked. If it is unchecked, enable it and restart the editor when prompted.
+
+![Plugins window with Installed > Source Control selected and Lode enabled](images/installed-plugin.png)
+
+If the editor reports a missing or incompatible module, close it, build the ZIP with that project's exact engine installation and replace the old plugin folder with the newly built copy.
 
 ## 4. Connect
 
-1. In the editor, open **Revision Control** at the bottom right (or **Tools > Revision Control > Connect to Revision Control**).
-2. Choose **Lode** as the provider.
-3. The panel shows the workspace, server, depot, branch and user that the plugin found. If `lode` is not on `PATH`, enter its full path in **Path to lode**.
-4. If you have not signed in with `lode login` yet, sign in here with a token, with your name and password, or with **Sign in with the browser** if your company uses single sign-on. Lode keeps the sign-in; the editor never stores your token or password.
-5. Press **Accept Settings**. The Message Log (Revision Control) says "Connected to Lode: ..." with your name, server, depot and branch.
+1. Open **Revision Control** at the bottom right of the editor and select **Connect to Revision Control…**. If the project already uses a provider, choose **Change Revision Control Settings…**.
+
+   ![Revision Control menu with Connect to Revision Control](images/revision-control-menu.jpg)
+
+2. Choose **Lode** in the **Provider** dropdown. Leave **Path to lode** empty if the editor finds the client. Otherwise paste the full path to `lode.exe` (in PowerShell, `(Get-Command lode).Source`).
+3. Lode uses the CLI sign-in from step 2. Compare the workspace path, server, depot, branch and user with your project. The screenshot shows the sample depot and user from the installation check.
+
+   ![Revision Control Login with Lode selected, the sample workspace and the Accept Settings button](images/lode-settings.jpg)
+
+4. Click **Accept Settings**. Hover over **Revision Control**. A green check and a tooltip with the Lode version, user and revision confirm the editor connected.
+
+   ![Connected Lode tooltip showing depot sample, branch main at r2 and user alice](images/connected-workspace.jpg)
+
+**Try a first submit.** In a test depot, create a Material in the Content Browser and save it. Right-click it and choose **Revision Control > Mark For Add** if it is untracked. Right-click the material again, choose **Revision Control > Check In**, enter a description and submit. Run `lode log -n 1 -v` from the project directory to confirm the new revision, description and asset path.
 
 ## 5. Daily work
 
@@ -87,7 +131,7 @@ The settings are saved per project in `Saved/Config/<Platform>/SourceControlSett
 
 ## 8. For plugin developers
 
-- Build a zip: `Scripts/BuildPlugin.ps1 -Engine "C:\Program Files\Epic Games\UE_5.8"`.
+- To build the Windows ZIP, follow section 3. For the test commands below, start in the repository's `unreal` directory.
 - Run the tests: `Scripts/RunTests.ps1 -Engine ...` runs every `Lode.*` automation test against a fake `lode` (`LodeSourceControl/Tests/FakeLode/fake_lode.py`, run with the engine's own Python).
 - End-to-end tests: `Scripts/RunTests.ps1 -Engine ... -E2E -Lode C:\path\lode.exe -Loded C:\path\loded.exe -Repeat 3` starts a real server with two users each time and runs `Lode.E2E`.
 - After a Lode release, refresh the fake's recorded answers with `Tests/FakeLode/record_scenarios.py --lode ... --loded ...` and run the tests again.

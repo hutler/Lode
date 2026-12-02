@@ -29,6 +29,9 @@ if ($LASTEXITCODE -ne 0) { throw "BuildPlugin failed with exit code $LASTEXITCOD
 
 # Ship sources and binaries, not intermediate files.
 Remove-Item -Recurse -Force (Join-Path $Package "Intermediate") -ErrorAction SilentlyContinue
+$Docs = Join-Path $PSScriptRoot "..\docs"
+Copy-Item -LiteralPath (Join-Path $Docs "guide.md") -Destination (Join-Path $Package "README.md")
+Copy-Item -LiteralPath (Join-Path $Docs "troubleshooting.md"), (Join-Path $Docs "images") -Destination $Package -Recurse
 $Zip = "$Package-$($Platforms -replace '\+','-').zip"
 if (Test-Path $Zip) { Remove-Item -Force $Zip }
 Compress-Archive -Path $Package -DestinationPath $Zip

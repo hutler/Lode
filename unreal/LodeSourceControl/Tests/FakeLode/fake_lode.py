@@ -53,6 +53,24 @@ def matches(pattern, args):
     return len(pattern) == len(args)
 
 
+def record_call(path, args, stdin_text, paths):
+    # Status and lock refresh can run in separate processes at the same time.
+    # Read the previous calls and append this one under the same lock.
+    with open(path + ".lock", "a+b") as lock:
+        if os.name == "nt":
+            import msvcrt
+            lock.seek(0)
+            msvcrt.locking(lock.fileno(), msvcrt.LK_LOCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(lock, fcntl.LOCK_EX)
+        with open(path, "a+", encoding="utf-8") as handle:
+            handle.seek(0)
+            earlier = [json.loads(line)["args"] for line in handle if line.strip()]
+            handle.write(json.dumps({"args": args, "stdin": stdin_text, "paths": paths}) + "\n")
+    return earlier
+
+
 def main(argv):
     scenario_path = None
     log_path = None
@@ -90,18 +108,11 @@ def main(argv):
     stdin_text = ""
     if not sys.stdin.isatty():
         try:
-            stdin_text = sys.stdin.read()
+            stdin_text = sys.stdin.buffer.read().decode("utf-8")
         except (OSError, ValueError):
             stdin_text = ""
 
-    earlier = []
-    if log_path and os.path.exists(log_path):
-        with open(log_path, "r", encoding="utf-8") as handle:
-            earlier = [json.loads(line)["args"] for line in handle if line.strip()]
-
-    if log_path:
-        with open(log_path, "a", encoding="utf-8") as handle:
-            handle.write(json.dumps({"args": args, "stdin": stdin_text, "paths": paths}) + "\n")
+    earlier = record_call(log_path, args, stdin_text, paths) if log_path else []
 
     root = os.getcwd().replace("\\", "/")
     with open(scenario_path, "r", encoding="utf-8") as handle:

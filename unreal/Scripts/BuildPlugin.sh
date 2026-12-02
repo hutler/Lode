@@ -16,6 +16,8 @@ mkdir -p "$OUT"
 rm -rf "$PACKAGE"
 "$UAT" BuildPlugin -Plugin="$PLUGIN" -Package="$PACKAGE" -TargetPlatforms="$PLATFORM" -Rocket
 rm -rf "$PACKAGE/Intermediate"
+cp "$HERE/../docs/guide.md" "$PACKAGE/README.md"
+cp -R "$HERE/../docs/troubleshooting.md" "$HERE/../docs/images" "$PACKAGE/"
 ZIP="$PACKAGE-$PLATFORM.zip"
 rm -f "$ZIP"
 (cd "$OUT" && zip -qr "$(basename "$ZIP")" "$(basename "$PACKAGE")")

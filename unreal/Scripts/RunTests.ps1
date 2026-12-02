@@ -17,7 +17,7 @@ param(
     [switch]$E2E,
     [string]$Lode = "lode",
     [string]$Loded = "loded",
-    [int]$Repeat = 1
+    [ValidateRange(1, 2147483647)][int]$Repeat = 1
 )
 $ErrorActionPreference = "Stop"
 $Root = Resolve-Path (Join-Path $PSScriptRoot "..")
@@ -29,13 +29,15 @@ if (-not (Test-Path $Python)) { $Python = "python" }
 # A project without C++ cannot build plugins, so build the plugin first and test the built copy.
 & (Join-Path $PSScriptRoot "BuildPlugin.ps1") -Engine $Engine
 $Version = (Get-Content (Join-Path $Engine "Engine\Build\Build.version") | ConvertFrom-Json)
-$Package = Join-Path $Root "Build\LodeSourceControl-UE$($Version.MajorVersion).$($Version.MinorVersion)"
+$PackageName = "LodeSourceControl-UE$($Version.MajorVersion).$($Version.MinorVersion)"
+$Archive = Join-Path $Root "Build\$PackageName-Win64.zip"
 
 $Host_ = Join-Path $Root "Build\TestHost"
 $PluginCopy = Join-Path $Host_ "Plugins\LodeSourceControl"
-if (Test-Path $PluginCopy) { Remove-Item -Recurse -Force $PluginCopy }
-New-Item -ItemType Directory -Force -Path (Join-Path $Host_ "Plugins") | Out-Null
-Copy-Item -Recurse $Package $PluginCopy
+$Plugins = Join-Path $Host_ "Plugins"
+if (Test-Path $PluginCopy) { Remove-Item -Recurse -Force -LiteralPath $PluginCopy }
+Expand-Archive -LiteralPath $Archive -DestinationPath $Plugins -Force
+Rename-Item -LiteralPath (Join-Path $Plugins $PackageName) -NewName "LodeSourceControl"
 $Project = Join-Path $Host_ "LodeTestHost.uproject"
 @'
 { "FileVersion": 3, "Category": "", "Description": "Host project for the Lode plugin tests",
@@ -61,8 +63,15 @@ for ($Run = 1; $Run -le $Repeat; $Run++) {
     }
     try {
         $Report = Join-Path $Host_ "Report-$Run"
-        & $Editor $Project "-ExecCmds=Automation RunTests $TestFilter; Quit" -unattended -nullrhi -nosplash -nosound -nopause -stdout -FullStdOutLogOutput "-ReportExportPath=$Report" -log
-        if ($LASTEXITCODE -ne 0) { $Failed++ ; Write-Host "Run $Run failed (exit $LASTEXITCODE); report in $Report" }
+        $Index = Join-Path $Report "index.json"
+        if (Test-Path $Index) { Remove-Item -LiteralPath $Index }
+        & $Editor $Project "-ExecCmds=Automation RunTests $TestFilter" "-TestExit=Automation Test Queue Empty" -unattended -nullrhi -nosplash -nosound -nopause -stdout -FullStdOutLogOutput "-ReportExportPath=$Report" -log
+        $ExitCode = $LASTEXITCODE
+        $Result = if (Test-Path $Index) { Get-Content -Raw -LiteralPath $Index | ConvertFrom-Json }
+        if ($ExitCode -ne 0 -or !$Result.tests -or $Result.failed -or $Result.notRun -or $Result.inProcess) {
+            $Failed++
+            Write-Host "Run $Run failed (exit $ExitCode); report in $Report"
+        }
         else { Write-Host "Run $Run passed; report in $Report" }
     }
     finally {

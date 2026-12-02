@@ -124,6 +124,11 @@ namespace
 	FE2E Fixture; \
 	if (!Fixture.Load()) \
 	{ \
+		if (!FPlatformMisc::GetEnvironmentVariable(TEXT("LODE_E2E")).IsEmpty()) \
+		{ \
+			AddError(TEXT("Could not read the LODE_E2E fixture.")); \
+			return false; \
+		} \
 		AddInfo(TEXT("Skipped: LODE_E2E is not set. Run Scripts/RunTests with -E2E to start a Lode server.")); \
 		return true; \
 	}
@@ -149,6 +154,7 @@ bool FLodeE2EFlowTest::RunTest(const FString& Parameters)
 	FString Who;
 	TestTrue(TEXT("Hero checked out by another"), E2E.State(TEXT("Content/Hero/Hero.uasset"))->IsCheckedOutOther(&Who));
 	TestEqual(TEXT("by bob"), Who, TEXT("bob"));
+	AddExpectedErrorPlain(TEXT("Locked by someone else: Content/Hero/Hero.uasset (held by bob)"));
 	TestEqual(TEXT("check out refused"), E2E.Run(ISourceControlOperation::Create<FCheckOut>(), { Hero }), ECommandResult::Failed);
 
 	// Alice locks the map, edits it, adds a new asset and submits both.
@@ -185,6 +191,7 @@ bool FLodeE2EFlowTest::RunTest(const FString& Parameters)
 	FFileHelper::SaveStringToFile(TEXT("No bloom"), *BobMessage);
 	TestTrue(TEXT("bob submits"), E2E.AsBob({ TEXT("commit"), TEXT("-F"), BobMessage, TEXT("Config/DefaultEngine.ini") }).IsOk());
 	FFileHelper::SaveStringToFile(TEXT("[/Script/Engine.RendererSettings]\nr.DefaultFeature.Bloom=Maybe\n"), *Ini);
+	AddExpectedErrorPlain(TEXT("now in conflict: Config/DefaultEngine.ini"));
 	E2E.Run(ISourceControlOperation::Create<FSync>(), { E2E.Alice.Root });
 	E2E.Refresh({ Ini });
 	TestTrue(TEXT("conflicted"), E2E.State(TEXT("Config/DefaultEngine.ini"))->IsConflicted());
