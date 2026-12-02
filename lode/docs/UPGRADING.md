@@ -241,3 +241,10 @@ backup finishes. A failed directory scan or object copy stops the backup and pre
 previous scheduled generation. PostgreSQL metadata and primary S3 content still require
 their own backups. To verify a SQLite/filesystem backup, restore it in a separate directory
 and run `loded fsck --config <restored-config> --full`.
+
+### 0.5.2: resuming an interrupted checkout
+
+Update the `lode` client to use this fix. It works with an existing 0.5.1 server and workspace.
+To finish a partial checkout, rerun the original command with the same server URL (including
+its path prefix), depot, branch and directory. If you select a different source, the client
+returns `already_a_workspace` and preserves the files it has already downloaded.
