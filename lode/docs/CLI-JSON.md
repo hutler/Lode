@@ -89,6 +89,7 @@ After 24 hours unused the reason is `password_expired`.
 Changes one's own password through `POST /auth/password` (no token needed, so it also
 replaces a first password before any sign-in). The name defaults to the signed-in account.
 `--password-stdin` reads the current password, then the new one, one per line.
+An authenticated account without a local password receives `no_password` when changing its own password.
 
 `{ "server", "name" }`
 

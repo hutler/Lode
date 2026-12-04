@@ -16,6 +16,20 @@ $dir = Join-Path $env:ProgramFiles 'Lode'
 $lode = Join-Path $dir 'lode.exe'
 function OnPath { [Environment]::GetEnvironmentVariable('PATH', 'Machine') -split ';' | Where-Object { $_.TrimEnd('\') -eq $dir } }
 
+# Verify the finish-page hint in each compiled MSI before the silent installation.
+$installer = New-Object -ComObject WindowsInstaller.Installer
+foreach ($item in @(@($Client, 'lode'), @($Server, 'loded'))) {
+    $db = $installer.OpenDatabase((Resolve-Path $item[0]).Path, 0)
+    $view = $db.OpenView("SELECT ``Value`` FROM ``Property`` WHERE ``Property`` = 'WIXUI_EXITDIALOGOPTIONALTEXT'")
+    $view.Execute()
+    $row = $view.Fetch()
+    if (!$row -or !$row.StringData(1).Contains('$PROFILE') -or
+        !$row.StringData(1).Contains("$($item[1]) completions powershell | Out-String | Invoke-Expression")) {
+        Fail "Missing PowerShell completion hint in $($item[0])"
+    }
+    $view.Close()
+}
+
 Msi '/i' $Client
 if (-not (Test-Path $lode)) { Fail 'lode.exe is missing' }
 if (-not (OnPath)) { Fail "PATH lacks $dir" }

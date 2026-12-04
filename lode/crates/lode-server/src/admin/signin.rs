@@ -339,14 +339,14 @@ pub(crate) async fn change_password(
         return again(StatusCode::BAD_REQUEST, "The new passwords differ.");
     }
     let current = fields.get("password").unwrap_or("").to_owned();
-    let principal = match change_own_password(ctx.state(), addr, &name, current, new_password).await
-    {
-        Ok(p) => p,
-        Err(e) if e.body().code == "invalid_request" => {
-            return again(StatusCode::BAD_REQUEST, &e.body().message)
-        }
-        Err(e) => return again(StatusCode::UNAUTHORIZED, &e.body().message),
-    };
+    let principal =
+        match change_own_password(ctx.state(), addr, None, &name, current, new_password).await {
+            Ok(p) => p,
+            Err(e) if e.body().code == "invalid_request" => {
+                return again(StatusCode::BAD_REQUEST, &e.body().message)
+            }
+            Err(e) => return again(StatusCode::UNAUTHORIZED, &e.body().message),
+        };
     let refuse = |status, text: &str| {
         let message = html!(
             "<p class=\"error\" role=\"alert\">{}</p>",

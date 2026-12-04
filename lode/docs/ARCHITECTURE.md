@@ -480,7 +480,7 @@ Errors use one shape with a stable `code`:
 { "code": "out_of_date", "message": "…", "details": { "paths": ["a/b.txt"] } }
 ```
 
-Codes: `unauthenticated` 401 · `permission_denied` 403 · `not_found` 404 · `invalid_request`,
+Codes: `no_password` 409 (authenticated owner has no local password), `unauthenticated` 401 · `permission_denied` 403 · `not_found` 404 · `invalid_request`,
 `invalid_path` 400 · `out_of_date`, `conflict`, `locked`, `lock_required`, `missing_objects`,
 `branch_archived` 409 · `obliterated` 410 · `hash_mismatch` 422 · `too_large` 413 · `internal` 500.
 Modules may define further codes for their own rejections; the checks module adds

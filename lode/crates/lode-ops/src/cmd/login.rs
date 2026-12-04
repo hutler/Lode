@@ -221,17 +221,20 @@ pub async fn passwd(ctx: &Ctx, args: PasswdArgs) -> OpResult<Value> {
         Some(u) => ctx.parse_server(u)?,
         None => ctx.server_url(ctx.workspace().ok().as_ref())?,
     };
-    let anon = ctx.anonymous_client(&server)?;
+    let anonymous = ctx.anonymous_client(&server)?;
+    let token = ctx.token(&server)?;
+    let (client, signed_in) = match token {
+        Some(token) => (anonymous.with_token(token), true),
+        None => (anonymous, false),
+    };
     let ui = ctx.out.ui();
     let name = match args.name {
         Some(n) => n,
-        None => match ctx.client(&server) {
-            Ok(c) => match c.whoami().await {
-                Ok(me) => me.principal.name,
-                Err(_) => prompt(ui, "Name: ")?,
-            },
+        None if signed_in => match client.whoami().await {
+            Ok(me) => me.principal.name,
             Err(_) => prompt(ui, "Name: ")?,
         },
+        None => prompt(ui, "Name: ")?,
     };
     let (password, new_password) = if args.password_stdin {
         (
@@ -249,7 +252,7 @@ pub async fn passwd(ctx: &Ctx, args: PasswdArgs) -> OpResult<Value> {
             ask_new_password(ui)?,
         )
     };
-    let resp = anon
+    let resp = client
         .change_password(&ChangePasswordRequest {
             name,
             password,

@@ -43,6 +43,7 @@
       <ComponentGroupRef Id="Files" />
     </Feature>
 
+    <Property Id="WIXUI_EXITDIALOGOPTIONALTEXT" Value="For tab completion, add this line to your PowerShell profile ($PROFILE): lode completions powershell | Out-String | Invoke-Expression" />
     <WixVariable Id="WixUILicenseRtf" Value="$(sys.SOURCEFILEDIR)license.rtf" />
     <UI>
       <ui:WixUI Id="WixUI_Minimal" />
