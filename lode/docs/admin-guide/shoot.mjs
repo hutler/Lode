@@ -54,6 +54,7 @@ const pages = [
   ['overview', '/admin/'],
   ['depots', '/admin/depots'],
   ['depot', '/admin/depots/game'],
+  ['browser', '/web/depots/game'],
   ['people', '/admin/people'],
   ['user', '/admin/people/ana'],
   ['access-check', '/admin/access?principal=ben&depot=game&branch=main&path=Content%2Fhero.psd#check'],
@@ -63,8 +64,8 @@ const pages = [
 
 for (const [scheme, viewport, suffix, only] of [
   ['light', { width: 1280, height: 800 }, 'light', null],
-  ['dark', { width: 1280, height: 800 }, 'dark', ['overview', 'depot', 'access-check']],
-  ['light', { width: 390, height: 844 }, 'phone', ['overview', 'depot', 'access-check']],
+  ['dark', { width: 1280, height: 800 }, 'dark', ['overview', 'depot', 'access-check', 'browser']],
+  ['light', { width: 390, height: 844 }, 'phone', ['overview', 'depot', 'access-check', 'browser']],
 ]) {
   const { context, page } = await session(scheme, viewport);
   if (suffix === 'light') {
