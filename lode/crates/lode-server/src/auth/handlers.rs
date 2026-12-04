@@ -261,10 +261,18 @@ pub(crate) async fn check_password_sign_in(
 async fn change_password(
     State(state): State<AppState>,
     ClientAddr(addr): ClientAddr,
+    caller: Result<Caller, ApiError>,
     ApiJson(req): ApiJson<ChangePasswordRequest>,
 ) -> ApiResult<Json<ChangePasswordResponse>> {
-    let principal =
-        change_own_password(&state, addr, &req.name, req.password, req.new_password).await?;
+    let principal = change_own_password(
+        &state,
+        addr,
+        caller.as_ref().ok(),
+        &req.name,
+        req.password,
+        req.new_password,
+    )
+    .await?;
     Ok(Json(ChangePasswordResponse {
         name: principal.name,
     }))
@@ -275,10 +283,22 @@ async fn change_password(
 pub(crate) async fn change_own_password(
     state: &AppState,
     addr: Option<IpAddr>,
+    caller: Option<&Caller>,
     name: &str,
     password: String,
     new_password: String,
 ) -> ApiResult<PrincipalRow> {
+    // Only the authenticated owner may learn that the account has no password.
+    if caller.is_some_and(|c| {
+        c.principal.name == name
+            && c.principal.kind == PrincipalKind::User
+            && c.principal.password_hash.is_none()
+    }) {
+        return Err(ApiError::new(
+            ErrorCode::NoPassword,
+            "this account has no local password to change",
+        ));
+    }
     check_password(&new_password)?;
     if new_password == password {
         return Err(ApiError::invalid_request(

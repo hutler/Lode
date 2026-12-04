@@ -1008,7 +1008,16 @@ async fn password(
     }
     let current = f.get("password").unwrap_or("").to_owned();
     let name = post.viewer.0.name().to_owned();
-    match change_own_password(ctx.state(), addr, &name, current, new_password).await {
+    match change_own_password(
+        ctx.state(),
+        addr,
+        Some(&post.viewer.0.caller),
+        &name,
+        current,
+        new_password,
+    )
+    .await
+    {
         Ok(_) => redirect_with_note(&ctx, ACCOUNT, "Password changed."),
         Err(e) => redirect_with_note(
             &ctx,

@@ -8,6 +8,8 @@ use std::str::FromStr;
 pub enum ErrorCode {
     /// No or bad credentials (401).
     Unauthenticated,
+    /// The authenticated user has no local password to change (409).
+    NoPassword,
     /// Authenticated but not allowed (403).
     PermissionDenied,
     /// The thing does not exist or is not visible (404).
@@ -44,8 +46,9 @@ pub enum ErrorCode {
 
 impl ErrorCode {
     /// Every code, for exhaustive tests and documentation.
-    pub const ALL: [ErrorCode; 17] = [
+    pub const ALL: [ErrorCode; 18] = [
         ErrorCode::Unauthenticated,
+        ErrorCode::NoPassword,
         ErrorCode::PermissionDenied,
         ErrorCode::NotFound,
         ErrorCode::InvalidRequest,
@@ -68,6 +71,7 @@ impl ErrorCode {
     pub fn as_str(self) -> &'static str {
         match self {
             ErrorCode::Unauthenticated => "unauthenticated",
+            ErrorCode::NoPassword => "no_password",
             ErrorCode::PermissionDenied => "permission_denied",
             ErrorCode::NotFound => "not_found",
             ErrorCode::InvalidRequest => "invalid_request",
@@ -95,6 +99,7 @@ impl ErrorCode {
             ErrorCode::NotFound => 404,
             ErrorCode::InvalidRequest | ErrorCode::InvalidPath => 400,
             ErrorCode::OutOfDate
+            | ErrorCode::NoPassword
             | ErrorCode::Conflict
             | ErrorCode::Locked
             | ErrorCode::LockRequired
