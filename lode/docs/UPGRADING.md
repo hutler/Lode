@@ -248,3 +248,15 @@ Update the `lode` client to use this fix. It works with an existing 0.5.1 server
 To finish a partial checkout, rerun the original command with the same server URL (including
 its path prefix), depot, branch and directory. If you select a different source, the client
 returns `already_a_workspace` and preserves the files it has already downloaded.
+
+### 0.5.3 — password changes, shelf links and server diagnostics
+
+Upgrade the client and server to 0.5.3 to get all five changes. Existing 0.5.2
+workspaces and servers use the same storage and configuration formats.
+
+- A signed-in user who runs `lode passwd` on an SSO-only account receives `no_password`.
+- The user guide shows the web depot browser in light and dark themes and at phone width.
+- The MCP tools `create_shelf` and `update_shelf` return a `link` to share with reviewers.
+- The Windows client and server installers show the PowerShell completion command to add to `$PROFILE`.
+- `loded doctor` reports the time and outcome of the last ACME certificate issuance or
+  renewal. On upgrade, the check shows `skip` until the first attempt completes.
