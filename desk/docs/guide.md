@@ -67,6 +67,10 @@ Home, **Check out a depot…**. The depot is the server address followed by the 
 as `https://lode.example.com/skyfall`. Pick a branch (usually `main`) and an empty folder. The
 progress shows the files arriving; then the workspace opens in a tab of its own.
 
+Desk 0.5.3 uses Lode core 0.5.3. To resume an interrupted checkout, choose the original
+server address (including any path prefix), depot, branch and destination folder. Desk
+keeps the files already downloaded and fetches the rest.
+
 ![Checking out](guide/check-out-light.png)
 
 A workspace you already have opens from Home's list or with **Open a workspace folder…**. Each
