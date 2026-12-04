@@ -562,13 +562,18 @@ async fn diff_and_agent_owner() {
         groups: Vec::new(),
         via: lode_proto::commit::Via::Api,
     };
-    let out = (list.handler)(caller.clone(), json!({ "depot": "game", "owner": "bot" }))
-        .await
-        .unwrap();
+    let out = (list.handler)(
+        caller.clone(),
+        json!({ "depot": "game", "owner": "bot" }),
+        None,
+    )
+    .await
+    .unwrap();
     assert_eq!(out["shelves"][0]["id"], shelf);
     let out = (get.handler)(
         caller,
         json!({ "depot": "game", "id": shelf, "diff": true }),
+        None,
     )
     .await
     .unwrap();
