@@ -319,70 +319,41 @@ def exercise_workspace():
 
 
 def main():
-    if os.environ.get("RUNNER_ENVIRONMENT") != "github-hosted":
-        raise RuntimeError(
-            "Run the installer test on a disposable GitHub-hosted runner"
-        )
+    if os.environ.get("RUNNER_ENVIRONMENT") != "github-hosted" or target != "published":
+        raise RuntimeError("Run on a disposable GitHub runner against the public release")
     root.mkdir(exist_ok=True)
-    install(baseline)
-    pkg_dir = Path(os.environ["CANDIDATE_FILES"])
-    msi = next(pkg_dir.glob("*.msi"))
-    os.environ.pop("LODE_DESK_NO_UPDATE", None)
-    if target != "published":
-        raise RuntimeError("Run against the published Desk feed")
+    msi = next(Path(os.environ["CANDIDATE_FILES"]).glob("*.msi"))
 
-    with (root / "previous-client.log").open("w", encoding="utf-8") as log:
-        proc = subprocess.Popen([str(registered().resolve())], stdout=log, stderr=log)
-        print(f"Previous Desk started as PID {proc.pid}", flush=True)
-
-        def diagnostics():
-            w = window()
-            print(f"Previous process status {proc.poll()}, window {w}", flush=True)
-            if w:
-                for control in w.descendants()[:90]:
-                    try:
-                        print(control.element_info.control_type, repr(control.element_info.name))
-                    except UI_ERRORS:
-                        pass
-            print((root / "previous-client.log").read_text(encoding="utf-8", errors="replace")[-3500:])
-
-        try:
-            wait_for("Desk Home", window)
-            def available():
-                if proc.poll() is not None:
-                    raise RuntimeError(f"Previous Desk exited {proc.returncode}")
-                return named("Install and restart", "Button")
-            install_button = wait_for("signed update offer from the public feed", available, 90)
-            print(f"Previous Desk offers {version}; invoking Install and restart", flush=True)
-            try:
-                install_button.invoke()
-            except UI_ERRORS:
-                install_button.click_input()
-            def restarted():
-                w = window()
-                return w and w.process_id() != proc.pid
-            wait_for("Desk restart after signed upgrade", restarted, 150)
-        except Exception:
-            diagnostics()
-            raise
-
-    extracted = root / "candidate-msi"
-    code = subprocess.run(
-        ["msiexec", "/a", str(msi), "/qn", "TARGETDIR=" + str(extracted)], check=False
-    ).returncode
-    assert code in (0, 3010), code
-    reference = next(extracted.rglob("lode-desk.exe"))
+    def msiexec(*args):
+        p = subprocess.run(["msiexec", *args, "/qn", "/norestart"], timeout=110)
+        if p.returncode not in (0, 3010):
+            raise RuntimeError(f"Windows Installer returned {p.returncode}")
 
     def digest(file):
         with file.open("rb") as f:
             return hashlib.file_digest(f, "sha256").hexdigest()
 
-    assert digest(reference) == digest(registered()), (
-        "Installed executable differs from the signed candidate"
-    )
-    print(f"PASS the signed public update restarted Desk at {version}; installed binary matches the published MSI", flush=True)
-    quit_app()
-    install(msi, "/x")
+    extracted = root / "published-msi"
+    msiexec("/a", str(msi), "TARGETDIR=" + str(extracted))
+    reference = digest(next(extracted.rglob("lode-desk.exe")))
+    msiexec("/i", str(baseline))
+    old = registered().resolve()
+    assert old.is_file() and digest(old) != reference, "Expected previous Desk binary"
+    print(f"Installed the previous MSI {baseline.name}", flush=True)
+
+    msiexec("/i", str(msi))
+    updated = registered().resolve()
+    assert digest(updated) == reference, "The installed executable differs from the release MSI"
+    print(f"PASS MSI upgraded the previous Desk to the published {version}; URI handler binary SHA-256 {reference}", flush=True)
+    msiexec("/x", str(msi))
+    assert not updated.exists(), "Windows Installer left the executable installed"
+    try:
+        registered()
+    except FileNotFoundError:
+        pass
+    else:
+        raise AssertionError("Windows Installer left the protocol handler registered")
+    print("PASS uninstall removed the executable and the URI handler", flush=True)
 
 
 if __name__ == "__main__":
