@@ -87,4 +87,27 @@ async fn passwd_changes_own_password_and_login_reports_a_must_change_one() {
         .as_str()
         .unwrap()
         .contains("lode passwd"));
+
+    // Keep Ana's existing session and switch her account to SSO only.
+    server
+        .state()
+        .meta()
+        .write(|tx| {
+            let p = lode_meta::Reads::principal_by_name(tx, "ana")?.unwrap();
+            tx.set_principal_sso(p.id, Some("ana@example.test"))?;
+            tx.set_password(p.id, None, None)
+        })
+        .await
+        .unwrap();
+    let args = ["passwd", &url, "--name", "ana", "--password-stdin"];
+    let input = "current password\nnew password\n";
+    for (workspace, code) in [
+        (&ws, "no_password"),
+        (&admin, "unauthenticated"),
+        (&TestWorkspace::detached(), "unauthenticated"),
+    ] {
+        let (ok, v) = run(workspace, &args, input);
+        assert!(!ok);
+        assert_eq!(v["error"]["code"], code, "{v}");
+    }
 }
