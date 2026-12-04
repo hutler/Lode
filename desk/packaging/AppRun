@@ -1,0 +1,2 @@
+#!/bin/sh
+exec "${APPDIR:-$(dirname "$0")}/usr/bin/lode-desk" "$@"

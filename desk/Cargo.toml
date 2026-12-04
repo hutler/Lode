@@ -40,6 +40,11 @@ section = "vcs"
 depends = ["libfontconfig1", "libxkbcommon0", "libxkbcommon-x11-0"]
 desktop-template = "packaging/lode-desk.desktop"
 
+[package.metadata.packager.appimage.files]
+# cargo-packager 0.11.8 copies its launcher over AppRun. Stage an executable
+# destination so that the copy keeps mode 0755 for everyone who runs the image.
+"packaging/AppRun" = "AppRun"
+
 [package.metadata.packager.wix]
 languages = ["en-US"]
 
