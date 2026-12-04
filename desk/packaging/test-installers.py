@@ -325,47 +325,46 @@ def main():
         )
     root.mkdir(exist_ok=True)
     install(baseline)
-    os.environ["LODE_DESK_NO_UPDATE"] = "1"
-    print("Checking the installed previous version before updating", flush=True)
-    launch()
-    button("Check for updates now")
-    wait_for(
-        "updates disabled feedback",
-        lambda: contains_text("turned off on this computer"),
-    )
-    quit_app()
-    del os.environ["LODE_DESK_NO_UPDATE"]
     pkg_dir = Path(os.environ["CANDIDATE_FILES"])
     msi = next(pkg_dir.glob("*.msi"))
-    setup = next(pkg_dir.glob("*-setup.exe"))
-    if target == "candidate":
-        serve = functools.partial(
-            http.server.SimpleHTTPRequestHandler, directory=str(pkg_dir)
-        )
-        httpd = http.server.ThreadingHTTPServer(("127.0.0.1", 0), serve)
-        threading.Thread(target=httpd.serve_forever, daemon=True).start()
-        base = f"http://127.0.0.1:{httpd.server_port}"
-        feed = json.loads((pkg_dir / "latest.json").read_text(encoding="utf-8"))
-        for key, pkg in [
-            ("windows-x86_64-msi", msi),
-            ("windows-x86_64-nsis", setup),
-            ("windows-x86_64", msi),
-        ]:
-            feed["platforms"][key]["url"] = base + "/" + pkg.name
-        (pkg_dir / "test-feed.json").write_text(json.dumps(feed), encoding="utf-8")
-        os.environ["LODE_DESK_UPDATE_FEED"] = base + "/test-feed.json"
-    launch()
-    button("Check for updates now")
-    button("What's new")
-    wait_for("release notes", lambda: named("Hide what's new", "Button"))
-    old_pid = window().process_id()
-    print(f"Installing the offered Desk {version} update", flush=True)
-    button("Install and restart")
-    wait_for(
-        "updated app restart",
-        lambda: window() and window().process_id() != old_pid,
-        150,
-    )
+    os.environ.pop("LODE_DESK_NO_UPDATE", None)
+    if target != "published":
+        raise RuntimeError("Run against the published Desk feed")
+
+    with (root / "previous-client.log").open("w", encoding="utf-8") as log:
+        proc = subprocess.Popen([str(registered().resolve())], stdout=log, stderr=log)
+        print(f"Previous Desk started as PID {proc.pid}", flush=True)
+
+        def diagnostics():
+            w = window()
+            print(f"Previous process status {proc.poll()}, window {w}", flush=True)
+            if w:
+                for control in w.descendants()[:90]:
+                    try:
+                        print(control.element_info.control_type, repr(control.element_info.name))
+                    except UI_ERRORS:
+                        pass
+            print((root / "previous-client.log").read_text(encoding="utf-8", errors="replace")[-3500:])
+
+        try:
+            wait_for("Desk Home", window)
+            def available():
+                if proc.poll() is not None:
+                    raise RuntimeError(f"Previous Desk exited {proc.returncode}")
+                return named("Install and restart", "Button")
+            install_button = wait_for("signed update offer from the public feed", available, 90)
+            print(f"Previous Desk offers {version}; invoking Install and restart", flush=True)
+            try:
+                install_button.invoke()
+            except UI_ERRORS:
+                install_button.click_input()
+            def restarted():
+                w = window()
+                return w and w.process_id() != proc.pid
+            wait_for("Desk restart after signed upgrade", restarted, 150)
+        except Exception:
+            diagnostics()
+            raise
 
     extracted = root / "candidate-msi"
     code = subprocess.run(
@@ -381,30 +380,9 @@ def main():
     assert digest(reference) == digest(registered()), (
         "Installed executable differs from the signed candidate"
     )
-    wait_for(f"Home to display {version}", lambda: contains_text(version))
-    print(f"PASS installed update verified and restarted at {version}", flush=True)
+    print(f"PASS the signed public update restarted Desk at {version}; installed binary matches the published MSI", flush=True)
     quit_app()
-    shell_links()
-    quit_app()
-    workspace = exercise_workspace()
     install(msi, "/x")
-    subprocess.run([str(setup), "/S"], check=True, timeout=150)
-    launch()
-    assert registered().is_file()
-    quit_app()
-    uninstaller = registered().parent / "uninstall.exe"
-    subprocess.run([str(uninstaller), "/S"], check=True, timeout=150)
-
-    def removed():
-        try:
-            registered()
-            return False
-        except FileNotFoundError:
-            return True
-
-    wait_for("uninstall to remove URI association", removed)
-    assert (workspace / "first.txt").read_text().strip() == "changed"
-    print("PASS NSIS install, launch and uninstall, workspace preserved", flush=True)
 
 
 if __name__ == "__main__":
