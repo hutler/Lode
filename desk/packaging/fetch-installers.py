@@ -131,6 +131,10 @@ def main():
         prior, server = root / "previous", root / "core"
         download(previous, prior, msi, msi + ".sha256")
         verify(prior / msi, prior / (msi + ".sha256"))
+        setup = msi.removesuffix(".msi") + "-setup.exe"
+        download(previous, prior, setup, setup + ".sha256")
+        verify(prior / setup, prior / (setup + ".sha256"))
+        env["PREVIOUS_SETUP"] = prior / setup
         download(core, server, archive, "SHA256SUMS")
         verify(server / archive, server / "SHA256SUMS")
         with zipfile.ZipFile(server / archive) as package:
