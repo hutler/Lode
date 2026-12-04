@@ -85,10 +85,7 @@ def button(name):
     c = wait_for(
         name, lambda: named(name, "CheckBox" if name.startswith("Pick ") else "Button")
     )
-    try:
-        c.invoke()
-    except UI_ERRORS:
-        c.click_input()
+    c.click_input()
 
 
 def launch():
@@ -112,11 +109,15 @@ def install(file, op="/i"):
 def shell_links():
     os.startfile("lode://lode.example.com/game")
     w = wait_for("URL activation", window)
-    button("OK")
     pid = w.process_id()
+    button("OK")
     os.startfile("lode://lode.example.com/game")
     button("OK")
-    assert window().process_id() == pid
+    def original_window():
+        current = window()
+        return current is not None and current.process_id() == pid
+
+    wait_for("the original Desk window after URL activation", original_window)
     os.startfile("lode://lode.example.com/missing/r1")
     wait_for("checkout offered for unknown depot", lambda: named("Check out missing…"))
     button("Cancel")
@@ -325,8 +326,7 @@ def main():
     root.mkdir(exist_ok=True)
     install(baseline)
     os.environ["LODE_DESK_NO_UPDATE"] = "1"
-    shell_links()
-    quit_app()
+    print("Checking the installed previous version before updating", flush=True)
     launch()
     button("Check for updates now")
     wait_for(
@@ -359,6 +359,7 @@ def main():
     button("What's new")
     wait_for("release notes", lambda: named("Hide what's new", "Button"))
     old_pid = window().process_id()
+    print(f"Installing the offered Desk {version} update", flush=True)
     button("Install and restart")
     wait_for(
         "updated app restart",
