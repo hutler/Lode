@@ -202,7 +202,7 @@ impl Module for Example {
             description: "Returns its input.".into(),
             input_schema: json!({ "type": "object" }),
             scope: "read".into(),
-            handler: Arc::new(|_caller, input| Box::pin(async move { Ok(input) })),
+            handler: Arc::new(|_caller, input, _| Box::pin(async move { Ok(input) })),
         }]
     }
 }

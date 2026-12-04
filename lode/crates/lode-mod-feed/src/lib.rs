@@ -390,7 +390,7 @@ fn tool(module: &Feed, ctx: &ModuleCtx) -> ToolDef {
             "additionalProperties": false
         }),
         scope: SCOPE_READ.into(),
-        handler: Arc::new(move |caller, input| {
+        handler: Arc::new(move |caller, input, _| {
             let module = module.clone();
             let ctx = ctx.clone();
             Box::pin(async move {

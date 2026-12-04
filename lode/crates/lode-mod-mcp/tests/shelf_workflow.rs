@@ -276,6 +276,13 @@ async fn agent_shelf_reviewed_and_submitted_by_a_person() {
     )
     .await;
     let id = shelf["id"].as_u64().unwrap();
+    let link = lode_proto::links::build(&lode_proto::links::Link::Shelf {
+        server: server.url().to_owned(),
+        depot: "game".into(),
+        id,
+    })
+    .unwrap();
+    assert_eq!(shelf["link"], link);
     assert_eq!(shelf["version"], 1);
     assert_eq!(shelf["owner"]["name"], "bot");
     assert_eq!(
@@ -329,6 +336,7 @@ async fn agent_shelf_reviewed_and_submitted_by_a_person() {
     )
     .await;
     assert_eq!(shelf["version"], 2);
+    assert_eq!(shelf["link"], link);
     assert_eq!(shelf["description"], "Count higher");
     let human = connect(&server, &ana).await;
     assert_eq!(

@@ -861,7 +861,7 @@ impl Module for Locks {
                 "additionalProperties": false
             }),
             scope: "read".into(),
-            handler: Arc::new(move |caller, input| {
+            handler: Arc::new(move |caller, input, _| {
                 let ctx = ctx.clone();
                 Box::pin(async move {
                     let input: ListLocksInput = lode_server::extract::tool_input(input)?;

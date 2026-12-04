@@ -1,4 +1,4 @@
-//! Lode module: shelves (ARCHITECTURE §9.2, SPEC §6.2).
+//! Lode module: shelves (ARCHITECTURE В§9.2, SPEC В§6.2).
 //!
 //! A shelf is a change list stored on the server, exactly as a commit would send it, against
 //! a base revision of a branch. Blobs are uploaded through the blob API first. Every update
@@ -236,7 +236,7 @@ impl<'a> Loader<'a> {
     }
 }
 
-/// The data of a `shelf.*` event (ARCHITECTURE §8.1): identifiers only.
+/// The data of a `shelf.*` event (ARCHITECTURE В§8.1): identifiers only.
 fn event_data(s: &Loaded, rev: Option<u64>) -> String {
     let mut data = json!({
         "shelf_id": s.row.id,
@@ -340,7 +340,7 @@ fn shelf_provenance(caller: &Caller, given: Option<Provenance>) -> Provenance {
     p
 }
 
-/// Creates a shelf owned by `caller` (see `POST …/shelves`). The caller must have passed
+/// Creates a shelf owned by `caller` (see `POST вЂ¦/shelves`). The caller must have passed
 /// the scope check.
 pub async fn create_shelf(
     ctx: &ModuleCtx,
@@ -424,7 +424,7 @@ async fn replace(
     Ok(Json(update_shelf(&ctx, &caller, &depot, id, req).await?))
 }
 
-/// Replaces the content of shelf `id`, which `caller` must own (see `PUT …/shelves/{id}`).
+/// Replaces the content of shelf `id`, which `caller` must own (see `PUT вЂ¦/shelves/{id}`).
 /// The caller must have passed the scope check.
 pub async fn update_shelf(
     ctx: &ModuleCtx,
@@ -532,7 +532,7 @@ fn submitted_already(s: &Loaded, expected: u64) -> ApiResult<Option<CommitRespon
     }
 }
 
-/// `POST …/shelves/{id}/submit`: commits the shelf as its owner, with the caller as submitter.
+/// `POST вЂ¦/shelves/{id}/submit`: commits the shelf as its owner, with the caller as submitter.
 async fn submit(
     State(ctx): State<ModuleCtx>,
     caller: Caller,
@@ -1052,7 +1052,7 @@ impl Module for Shelves {
                     "additionalProperties": false
                 }),
                 scope: "read".into(),
-                handler: Arc::new(move |caller, input| {
+                handler: Arc::new(move |caller, input, _| {
                     let ctx = list_ctx.clone();
                     Box::pin(async move {
                         let input: ListShelvesInput = lode_server::extract::tool_input(input)?;
@@ -1078,7 +1078,7 @@ impl Module for Shelves {
                     "additionalProperties": false
                 }),
                 scope: "read".into(),
-                handler: Arc::new(move |caller, input| {
+                handler: Arc::new(move |caller, input, _| {
                     let ctx = ctx.clone();
                     Box::pin(async move {
                         let input: GetShelfInput = lode_server::extract::tool_input(input)?;

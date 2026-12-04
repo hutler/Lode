@@ -1393,6 +1393,27 @@ fn default_listen() -> SocketAddr {
 }
 
 impl ServerConfig {
+    /// Origin used by a web or MCP client, including HTTP/2's URI authority.
+    pub fn request_origin(
+        &self,
+        headers: &axum::http::HeaderMap,
+        authority: Option<&axum::http::uri::Authority>,
+    ) -> Option<String> {
+        let host = authority
+            .map(|a| a.as_str())
+            .or_else(|| headers.get(axum::http::header::HOST)?.to_str().ok())?;
+        let forwarded_https = headers
+            .get("x-forwarded-proto")
+            .and_then(|v| v.to_str().ok())
+            .is_some_and(|v| v.eq_ignore_ascii_case("https"));
+        let scheme = if self.tls.is_some() || forwarded_https {
+            "https"
+        } else {
+            "http"
+        };
+        Some(format!("{scheme}://{host}"))
+    }
+
     /// The address people reach this server at, when the configuration says: the ACME
     /// domain (`https://`, with the port unless it is 443), otherwise `[oidc] public_url`.
     /// Used for links in messages sent elsewhere, such as chat notifications (T175).

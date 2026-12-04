@@ -196,7 +196,12 @@ impl ServerHandler for Server {
             return Ok(tool_error(&e).into());
         }
         let input = Value::Object(request.arguments.unwrap_or_default());
-        let result = match (tool.handler)(caller, input).await {
+        let config = self.ctx.config();
+        let origin = config.public_base().or_else(|| {
+            let parts = rc.extensions.get::<axum::http::request::Parts>()?;
+            config.request_origin(&parts.headers, parts.uri.authority())
+        });
+        let result = match (tool.handler)(caller, input, origin).await {
             Ok(v) => CallToolResult::structured(v),
             Err(e) => tool_error(&e),
         };
