@@ -94,6 +94,7 @@
     <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOX" Value="1" />
     <CustomAction Id="LaunchSetup" Directory="INSTALLFOLDER" Return="asyncNoWait"
                   ExeCommand="&quot;[System64Folder]cmd.exe&quot; /c &quot;[INSTALLFOLDER]lode-server-setup.cmd&quot;" />
+    <Property Id="WIXUI_EXITDIALOGOPTIONALTEXT" Value="For tab completion, add this line to your PowerShell profile ($PROFILE): loded completions powershell | Out-String | Invoke-Expression" />
     <WixVariable Id="WixUILicenseRtf" Value="$(sys.SOURCEFILEDIR)license.rtf" />
     <UI>
       <ui:WixUI Id="WixUI_Minimal" />
