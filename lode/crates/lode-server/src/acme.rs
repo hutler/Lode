@@ -23,6 +23,7 @@ use rustls::pki_types::pem::PemObject;
 use rustls::pki_types::{CertificateDer, PrivateKeyDer};
 use rustls::server::{ClientHello, ResolvesServerCert};
 use rustls::sign::CertifiedKey;
+use serde::{Deserialize, Serialize};
 
 use crate::config::AcmeConfig;
 use lode_proto::x509::validity;
@@ -151,8 +152,7 @@ pub(crate) struct Acme {
 impl Acme {
     /// Prepares the cache directory and loads a cached certificate, if there is a usable one.
     pub(crate) fn new(config: AcmeConfig, data_dir: &Path) -> Result<Self, AcmeError> {
-        let id = blake3::hash(config.directory.as_bytes()).to_hex();
-        let dir = data_dir.join("acme").join(&id.as_str()[..16]);
+        let dir = cache_dir(&config, data_dir);
         std::fs::create_dir_all(&dir)
             .map_err(io_err(format!("cannot create {}", dir.display())))?;
         let acme = Self {
@@ -248,7 +248,15 @@ impl Acme {
         let due = match self.resolver.renew_at() {
             Some(at) if at > now => at,
             _ => {
-                self.obtain().await?;
+                let result = self.obtain().await;
+                let attempt = LastAttempt {
+                    unix_seconds: time::OffsetDateTime::now_utc().unix_timestamp(),
+                    succeeded: result.is_ok(),
+                };
+                if let Err(e) = attempt.save(&self.dir, &self.config.domain) {
+                    tracing::warn!(error = %e, "cannot record the last ACME attempt");
+                }
+                result?;
                 self.resolver.renew_at().unwrap_or(now)
             }
         };
@@ -393,17 +401,80 @@ pub(crate) fn pem_expiry(pem: &[u8]) -> Option<i64> {
 
 /// Where the certificate obtained for `config` is cached under `data_dir`.
 pub(crate) fn cached_cert_path(config: &AcmeConfig, data_dir: &Path) -> PathBuf {
+    cache_dir(config, data_dir).join(format!("{}.crt.pem", config.domain))
+}
+
+fn cache_dir(config: &AcmeConfig, data_dir: &Path) -> PathBuf {
     let id = blake3::hash(config.directory.as_bytes()).to_hex();
-    data_dir
-        .join("acme")
-        .join(&id.as_str()[..16])
-        .join(format!("{}.crt.pem", config.domain))
+    data_dir.join("acme").join(&id.as_str()[..16])
+}
+
+/// The latest completed issuance or renewal for a domain and certificate authority.
+#[derive(Serialize, Deserialize)]
+pub(crate) struct LastAttempt {
+    pub(crate) unix_seconds: i64,
+    pub(crate) succeeded: bool,
+}
+
+impl LastAttempt {
+    fn path(dir: &Path, domain: &str) -> PathBuf {
+        dir.join(format!("{domain}.last-attempt.json"))
+    }
+
+    fn save(&self, dir: &Path, domain: &str) -> Result<(), AcmeError> {
+        let path = Self::path(dir, domain);
+        let bytes = serde_json::to_vec(self)
+            .map_err(|e| io_err(format!("cannot encode {}", path.display()))(e.into()))?;
+        write_private(&path, &bytes)
+    }
+
+    pub(crate) fn load(config: &AcmeConfig, data_dir: &Path) -> std::io::Result<Self> {
+        let path = Self::path(&cache_dir(config, data_dir), &config.domain);
+        Ok(serde_json::from_slice(&std::fs::read(path)?)?)
+    }
 }
 
 #[cfg(test)]
 mod tests {
     #![allow(clippy::unwrap_used)]
     use super::*;
+
+    #[tokio::test]
+    async fn doctor_reports_latest_completed_attempt_after_restart() {
+        use lode_proto::doctor::DoctorStatus;
+        let temp = tempfile::tempdir().unwrap();
+        let data = temp.path();
+        let config = AcmeConfig {
+            domain: "lode.example.test".into(),
+            directory: "https://127.0.0.1:1/directory".into(),
+            email: None,
+            ca: Some(data.join("missing-ca.pem")),
+        };
+        let acme = Acme::new(config.clone(), data).unwrap();
+        let check = || crate::doctor::acme_last_attempt(&config, data);
+        assert_eq!(check().status, DoctorStatus::Skip);
+        assert!(acme.renew_if_due().await.is_err());
+        assert_eq!(check().status, DoctorStatus::Warn);
+        assert!(check().detail.contains("issuance failed"));
+        LastAttempt {
+            unix_seconds: 1_700_000_000,
+            succeeded: true,
+        }
+        .save(&acme.dir, &config.domain)
+        .unwrap();
+        let _restart = Acme::new(config.clone(), data).unwrap();
+        assert_eq!(check().status, DoctorStatus::Ok);
+        assert!(check().detail.contains("2023"));
+        let mut staging = config.clone();
+        staging.directory.push_str("-staging");
+        assert_eq!(
+            crate::doctor::acme_last_attempt(&staging, data).status,
+            DoctorStatus::Skip
+        );
+        std::fs::write(LastAttempt::path(&acme.dir, &config.domain), b"invalid").unwrap();
+        assert_eq!(check().status, DoctorStatus::Warn);
+        assert!(check().detail.contains("cannot read"));
+    }
 
     fn cert_valid(from: (i32, u8, u8), to: (i32, u8, u8)) -> Vec<u8> {
         let mut params = rcgen::CertificateParams::new(vec!["lode.example.com".into()]).unwrap();

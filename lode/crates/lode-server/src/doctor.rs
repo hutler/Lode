@@ -52,10 +52,37 @@ pub async fn run(config_path: &Path, now: i64) -> DoctorReport {
         Err(e) => warn("disk", format!("cannot read the free space: {e}")),
     });
     checks.push(certificate(&cfg, now).await);
+    checks.push(match &cfg.tls {
+        Some(TlsConfig::Acme(acme)) => acme_last_attempt(acme, &cfg.data_dir),
+        _ => skip("acme_last_attempt", "ACME is not configured"),
+    });
     checks.push(domain(&cfg).await);
     checks.push(backups(&cfg, now).await);
     checks.extend(database_and_store(cfg).await);
     DoctorReport::new(checks)
+}
+
+pub(super) fn acme_last_attempt(config: &crate::config::AcmeConfig, dir: &Path) -> DoctorCheck {
+    let name = "acme_last_attempt";
+    match crate::acme::LastAttempt::load(config, dir) {
+        Ok(attempt) => {
+            let at = time::OffsetDateTime::from_unix_timestamp(attempt.unix_seconds)
+                .map(|t| t.to_string())
+                .unwrap_or_else(|_| attempt.unix_seconds.to_string());
+            if attempt.succeeded {
+                ok(name, format!("certificate issuance succeeded at {at}"))
+            } else {
+                warn(
+                    name,
+                    format!("certificate issuance failed at {at}; see the server log"),
+                )
+            }
+        }
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+            skip(name, "no ACME attempt recorded yet")
+        }
+        Err(e) => warn(name, format!("cannot read the last ACME attempt: {e}")),
+    }
 }
 
 /// The data directory exists and a file can be written in it.
