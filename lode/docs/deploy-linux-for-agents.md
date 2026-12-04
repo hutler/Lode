@@ -154,7 +154,7 @@ journalctl -u loded -n 50 --no-pager       # no "error" lines
 sudo -u lode loded doctor --config /var/lib/lode/loded.toml
 ```
 
-`loded doctor` checks the configuration, data directory, free disk, certificate, that the
+`loded doctor` checks the configuration, data directory, free disk, certificate expiry, the last ACME issuance or renewal, that the
 domain resolves to this machine, backups, database and store, one line each. It exits with 0
 when all is well, 2 on warnings only (a new server warns that it has no backup yet), 1 on a
 failure; each failing line says what to fix.

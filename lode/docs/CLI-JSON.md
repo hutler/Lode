@@ -122,8 +122,10 @@ A step that cannot run because an earlier one failed is `skip`. `ok` is false on
 check failed. The exit code is 0 when all is well, 2 on warnings only, 1 on a failure.
 
 `loded doctor --config C --json` on the server prints the same `{ "status", "checks" }`
-shape (no envelope) with the checks `config`, `data_dir`, `disk`, `certificate`, `domain`,
-`backups`, `database`, `store`, and the same exit codes.
+shape (no envelope) with the checks `config`, `data_dir`, `disk`, `certificate`, `acme_last_attempt`, `domain`,
+`backups`, `database`, `store`, and the same exit codes. `acme_last_attempt` reports the time
+and result of the last completed issuance for the configured domain and ACME directory. Failure
+or an unreadable record gives `warn`. A missing record or disabled ACME gives `skip`.
 
 ### `lode checkout <url>/<depot> [dir]`
 
