@@ -79,9 +79,13 @@ pub struct Event {
     pub data: serde_json::Value,
 }
 
-/// The handler of a tool: the caller and the JSON input, to a JSON result.
+/// The handler of a tool: the caller, JSON input and optional server origin, to a JSON result.
 pub type ToolHandler = Arc<
-    dyn Fn(Caller, serde_json::Value) -> BoxFuture<'static, Result<serde_json::Value, ApiError>>
+    dyn Fn(
+            Caller,
+            serde_json::Value,
+            Option<String>,
+        ) -> BoxFuture<'static, Result<serde_json::Value, ApiError>>
         + Send
         + Sync,
 >;

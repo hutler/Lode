@@ -115,17 +115,7 @@ impl At {
 /// The address this server is reached at, for `lode://` links: the request's host, over
 /// https when the server speaks TLS or a proxy in front says so.
 pub(crate) fn origin(ctx: &Ctx, headers: &HeaderMap) -> Option<String> {
-    let host = headers.get(header::HOST)?.to_str().ok()?;
-    let forwarded_https = headers
-        .get("x-forwarded-proto")
-        .and_then(|v| v.to_str().ok())
-        .is_some_and(|v| v.eq_ignore_ascii_case("https"));
-    let scheme = if ctx.secure() || forwarded_https {
-        "https"
-    } else {
-        "http"
-    };
-    Some(format!("{scheme}://{host}"))
+    ctx.state().config().request_origin(headers, None)
 }
 
 /// The `lode://` link of `link` with a copy button and an "open" link, or nothing when the

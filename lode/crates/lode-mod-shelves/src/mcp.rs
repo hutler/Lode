@@ -11,7 +11,8 @@ use lode_core::{
 };
 use lode_meta::DepotRow;
 use lode_proto::commit::{AgentProvenance, Provenance};
-use lode_proto::shelves::{CreateShelfRequest, SubmitShelfRequest, UpdateShelfRequest};
+use lode_proto::links::{self, Link};
+use lode_proto::shelves::{CreateShelfRequest, ShelfView, SubmitShelfRequest, UpdateShelfRequest};
 use lode_server::auth::SCOPE_WRITE;
 use lode_server::module::{ModuleCtx, ToolDef};
 use lode_server::{ApiError, ApiResult, Caller};
@@ -112,6 +113,20 @@ fn agent_schema() -> Value {
     })
 }
 
+fn shelf_result(view: ShelfView, depot: String, origin: Option<String>) -> ApiResult<Value> {
+    let link = origin.and_then(|server| {
+        links::build(&Link::Shelf {
+            server,
+            depot,
+            id: view.id,
+        })
+        .ok()
+    });
+    let mut result = serde_json::to_value(view).map_err(|_| ApiError::internal())?;
+    result["link"] = json!(link);
+    Ok(result)
+}
+
 /// The shelf tools that write.
 pub(crate) fn tools(ctx: &ModuleCtx) -> Vec<ToolDef> {
     let create_ctx = ctx.clone();
@@ -142,7 +157,7 @@ pub(crate) fn tools(ctx: &ModuleCtx) -> Vec<ToolDef> {
                 "additionalProperties": false
             }),
             scope: SCOPE_SHELVE.into(),
-            handler: Arc::new(move |caller, input| {
+            handler: Arc::new(move |caller, input, origin| {
                 let ctx = create_ctx.clone();
                 Box::pin(async move {
                     let input: CreateInput = lode_server::extract::tool_input(input)?;
@@ -161,7 +176,7 @@ pub(crate) fn tools(ctx: &ModuleCtx) -> Vec<ToolDef> {
                         provenance: Some(provenance(input.agent)),
                     };
                     let view = create_shelf(&ctx, &caller, &input.depot, req).await?;
-                    serde_json::to_value(view).map_err(|_| ApiError::internal())
+                    shelf_result(view, input.depot, origin)
                 })
             }),
         },
@@ -188,7 +203,7 @@ pub(crate) fn tools(ctx: &ModuleCtx) -> Vec<ToolDef> {
                 "additionalProperties": false
             }),
             scope: SCOPE_SHELVE.into(),
-            handler: Arc::new(move |caller, input| {
+            handler: Arc::new(move |caller, input, origin| {
                 let ctx = update_ctx.clone();
                 Box::pin(async move {
                     let input: UpdateInput = lode_server::extract::tool_input(input)?;
@@ -207,7 +222,7 @@ pub(crate) fn tools(ctx: &ModuleCtx) -> Vec<ToolDef> {
                         )),
                     };
                     let view = update_shelf(&ctx, &caller, &input.depot, input.id, req).await?;
-                    serde_json::to_value(view).map_err(|_| ApiError::internal())
+                    shelf_result(view, input.depot, origin)
                 })
             }),
         },
@@ -231,7 +246,7 @@ pub(crate) fn tools(ctx: &ModuleCtx) -> Vec<ToolDef> {
                 "additionalProperties": false
             }),
             scope: SCOPE_WRITE.into(),
-            handler: Arc::new(move |caller, input| {
+            handler: Arc::new(move |caller, input, _| {
                 let ctx = submit_ctx.clone();
                 Box::pin(async move {
                     let input: SubmitInput = lode_server::extract::tool_input(input)?;

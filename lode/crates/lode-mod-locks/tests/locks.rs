@@ -524,11 +524,15 @@ async fn scopes_and_the_tool() {
         groups: Vec::new(),
         via: lode_proto::commit::Via::Api,
     };
-    let out = (tool.handler)(caller.clone(), json!({ "depot": "game", "owner": "bot" }))
-        .await
-        .unwrap();
+    let out = (tool.handler)(
+        caller.clone(),
+        json!({ "depot": "game", "owner": "bot" }),
+        None,
+    )
+    .await
+    .unwrap();
     assert_eq!(out["locks"][0]["path"], "a.psd");
-    let err = (tool.handler)(caller, json!({ "branch": "main" }))
+    let err = (tool.handler)(caller, json!({ "branch": "main" }), None)
         .await
         .unwrap_err();
     assert_eq!(err.body().code, "invalid_request");

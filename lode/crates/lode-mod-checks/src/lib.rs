@@ -574,7 +574,7 @@ impl Module for Checks {
                 "additionalProperties": false
             }),
             scope: SCOPE_READ.into(),
-            handler: Arc::new(move |caller, input| {
+            handler: Arc::new(move |caller, input, _| {
                 let ctx = ctx.clone();
                 Box::pin(async move {
                     #[derive(serde::Deserialize)]

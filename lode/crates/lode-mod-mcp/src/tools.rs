@@ -53,7 +53,7 @@ where
         description: description.to_owned(),
         input_schema: schema,
         scope: SCOPE_READ.to_owned(),
-        handler: Arc::new(move |caller, input| {
+        handler: Arc::new(move |caller, input, _| {
             let ctx = ctx.clone();
             let f = f.clone();
             Box::pin(async move {

@@ -867,7 +867,9 @@ and reports truncation; binary content is returned as a summary (size, id), not 
 - Built on `rmcp` 3.x, which needs Rust 1.88.
 - Shelf tools (shelves module): `create_shelf` (`base_rev` defaults to the branch head) and
   `update_shelf` (scope `shelve`) take whole-file edits; `update_shelf` replaces the full
-  edit set and keeps the description, base revision and `agent` unless given. Each edit's
+  edit set and keeps the description, base revision and `agent` unless given. Both return the
+  shelf view with a `link` field using the same `lode://` format as the CLI. The value is
+  `null` when the server address cannot be represented. Each edit's
   `base_id` comes from the base revision, which also makes a path the caller cannot read
   `not_found`. `add` with `copy_from` and no content copies the source exactly. An optional
   `agent` object is stored as provenance. At most `[limits] mcp_max_edits` (500) edits and
