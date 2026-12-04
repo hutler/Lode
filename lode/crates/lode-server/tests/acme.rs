@@ -241,6 +241,11 @@ async fn obtains_a_certificate_and_reuses_it_after_a_restart() {
     // After a restart, with the ACME server gone, the cached certificate is served at once.
     stop.send(()).unwrap();
     task.await.unwrap();
+    let record = cached[0].with_file_name(format!("{DOMAIN}.last-attempt.json"));
+    let first_attempt = std::fs::read(&record).unwrap();
+    let result: serde_json::Value = serde_json::from_slice(&first_attempt).unwrap();
+    assert_eq!(result["succeeded"], true);
+    assert!(result["unix_seconds"].as_i64().unwrap() > 0);
     drop(pebble);
     let (stop, task) = run(&config).await;
     let (text, leaf) = https_get(addr, DOMAIN, client, "/api/v1/info")
@@ -248,6 +253,7 @@ async fn obtains_a_certificate_and_reuses_it_after_a_restart() {
         .unwrap();
     assert!(text.starts_with("HTTP/1.1 200"), "{text}");
     assert_eq!(leaf, first, "the same certificate");
+    assert_eq!(std::fs::read(record).unwrap(), first_attempt);
     stop.send(()).unwrap();
     task.await.unwrap();
 }
