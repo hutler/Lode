@@ -3381,13 +3381,13 @@ dependencies = [
 
 [[package]]
 name = "lode-build"
-version = "0.5.0"
-source = "git+https://github.com/hutler/Lode?rev=e1ebfa78630ee404b664921160406dcffa2c856b#e1ebfa78630ee404b664921160406dcffa2c856b"
+version = "0.5.3"
+source = "git+https://github.com/hutler/Lode?tag=lode-v0.5.3#aaf2e236a5236a387f3dfecf7a47904d6d096126"
 
 [[package]]
 name = "lode-client"
-version = "0.5.0"
-source = "git+https://github.com/hutler/Lode?rev=e1ebfa78630ee404b664921160406dcffa2c856b#e1ebfa78630ee404b664921160406dcffa2c856b"
+version = "0.5.3"
+source = "git+https://github.com/hutler/Lode?tag=lode-v0.5.3#aaf2e236a5236a387f3dfecf7a47904d6d096126"
 dependencies = [
  "base64 0.22.1",
  "blake3",
@@ -3410,8 +3410,8 @@ dependencies = [
 
 [[package]]
 name = "lode-core"
-version = "0.5.0"
-source = "git+https://github.com/hutler/Lode?rev=e1ebfa78630ee404b664921160406dcffa2c856b#e1ebfa78630ee404b664921160406dcffa2c856b"
+version = "0.5.3"
+source = "git+https://github.com/hutler/Lode?tag=lode-v0.5.3#aaf2e236a5236a387f3dfecf7a47904d6d096126"
 dependencies = [
  "blake3",
  "globset",
@@ -3456,8 +3456,8 @@ dependencies = [
 
 [[package]]
 name = "lode-import"
-version = "0.5.0"
-source = "git+https://github.com/hutler/Lode?rev=e1ebfa78630ee404b664921160406dcffa2c856b#e1ebfa78630ee404b664921160406dcffa2c856b"
+version = "0.5.3"
+source = "git+https://github.com/hutler/Lode?tag=lode-v0.5.3#aaf2e236a5236a387f3dfecf7a47904d6d096126"
 dependencies = [
  "blake3",
  "futures",
@@ -3472,8 +3472,8 @@ dependencies = [
 
 [[package]]
 name = "lode-meta"
-version = "0.5.0"
-source = "git+https://github.com/hutler/Lode?rev=e1ebfa78630ee404b664921160406dcffa2c856b#e1ebfa78630ee404b664921160406dcffa2c856b"
+version = "0.5.3"
+source = "git+https://github.com/hutler/Lode?tag=lode-v0.5.3#aaf2e236a5236a387f3dfecf7a47904d6d096126"
 dependencies = [
  "bytes",
  "futures",
@@ -3489,8 +3489,8 @@ dependencies = [
 
 [[package]]
 name = "lode-mod-checks"
-version = "0.5.0"
-source = "git+https://github.com/hutler/Lode?rev=e1ebfa78630ee404b664921160406dcffa2c856b#e1ebfa78630ee404b664921160406dcffa2c856b"
+version = "0.5.3"
+source = "git+https://github.com/hutler/Lode?tag=lode-v0.5.3#aaf2e236a5236a387f3dfecf7a47904d6d096126"
 dependencies = [
  "axum",
  "lode-core",
@@ -3505,8 +3505,8 @@ dependencies = [
 
 [[package]]
 name = "lode-mod-feed"
-version = "0.5.0"
-source = "git+https://github.com/hutler/Lode?rev=e1ebfa78630ee404b664921160406dcffa2c856b#e1ebfa78630ee404b664921160406dcffa2c856b"
+version = "0.5.3"
+source = "git+https://github.com/hutler/Lode?tag=lode-v0.5.3#aaf2e236a5236a387f3dfecf7a47904d6d096126"
 dependencies = [
  "axum",
  "lode-core",
@@ -3520,8 +3520,8 @@ dependencies = [
 
 [[package]]
 name = "lode-mod-locks"
-version = "0.5.0"
-source = "git+https://github.com/hutler/Lode?rev=e1ebfa78630ee404b664921160406dcffa2c856b#e1ebfa78630ee404b664921160406dcffa2c856b"
+version = "0.5.3"
+source = "git+https://github.com/hutler/Lode?tag=lode-v0.5.3#aaf2e236a5236a387f3dfecf7a47904d6d096126"
 dependencies = [
  "axum",
  "lode-core",
@@ -3536,8 +3536,8 @@ dependencies = [
 
 [[package]]
 name = "lode-mod-mcp"
-version = "0.5.0"
-source = "git+https://github.com/hutler/Lode?rev=e1ebfa78630ee404b664921160406dcffa2c856b#e1ebfa78630ee404b664921160406dcffa2c856b"
+version = "0.5.3"
+source = "git+https://github.com/hutler/Lode?tag=lode-v0.5.3#aaf2e236a5236a387f3dfecf7a47904d6d096126"
 dependencies = [
  "axum",
  "diffy",
@@ -3554,8 +3554,8 @@ dependencies = [
 
 [[package]]
 name = "lode-mod-shelves"
-version = "0.5.0"
-source = "git+https://github.com/hutler/Lode?rev=e1ebfa78630ee404b664921160406dcffa2c856b#e1ebfa78630ee404b664921160406dcffa2c856b"
+version = "0.5.3"
+source = "git+https://github.com/hutler/Lode?tag=lode-v0.5.3#aaf2e236a5236a387f3dfecf7a47904d6d096126"
 dependencies = [
  "axum",
  "base64 0.22.1",
@@ -3574,8 +3574,8 @@ dependencies = [
 
 [[package]]
 name = "lode-mod-validate"
-version = "0.5.0"
-source = "git+https://github.com/hutler/Lode?rev=e1ebfa78630ee404b664921160406dcffa2c856b#e1ebfa78630ee404b664921160406dcffa2c856b"
+version = "0.5.3"
+source = "git+https://github.com/hutler/Lode?tag=lode-v0.5.3#aaf2e236a5236a387f3dfecf7a47904d6d096126"
 dependencies = [
  "axum",
  "lode-core",
@@ -3594,8 +3594,8 @@ dependencies = [
 
 [[package]]
 name = "lode-mod-webhooks"
-version = "0.5.0"
-source = "git+https://github.com/hutler/Lode?rev=e1ebfa78630ee404b664921160406dcffa2c856b#e1ebfa78630ee404b664921160406dcffa2c856b"
+version = "0.5.3"
+source = "git+https://github.com/hutler/Lode?tag=lode-v0.5.3#aaf2e236a5236a387f3dfecf7a47904d6d096126"
 dependencies = [
  "axum",
  "futures",
@@ -3617,8 +3617,8 @@ dependencies = [
 
 [[package]]
 name = "lode-ops"
-version = "0.5.0"
-source = "git+https://github.com/hutler/Lode?rev=e1ebfa78630ee404b664921160406dcffa2c856b#e1ebfa78630ee404b664921160406dcffa2c856b"
+version = "0.5.3"
+source = "git+https://github.com/hutler/Lode?tag=lode-v0.5.3#aaf2e236a5236a387f3dfecf7a47904d6d096126"
 dependencies = [
  "base64 0.22.1",
  "clap",
@@ -3643,8 +3643,8 @@ dependencies = [
 
 [[package]]
 name = "lode-proto"
-version = "0.5.0"
-source = "git+https://github.com/hutler/Lode?rev=e1ebfa78630ee404b664921160406dcffa2c856b#e1ebfa78630ee404b664921160406dcffa2c856b"
+version = "0.5.3"
+source = "git+https://github.com/hutler/Lode?tag=lode-v0.5.3#aaf2e236a5236a387f3dfecf7a47904d6d096126"
 dependencies = [
  "lode-core",
  "serde",
@@ -3654,8 +3654,8 @@ dependencies = [
 
 [[package]]
 name = "lode-server"
-version = "0.5.0"
-source = "git+https://github.com/hutler/Lode?rev=e1ebfa78630ee404b664921160406dcffa2c856b#e1ebfa78630ee404b664921160406dcffa2c856b"
+version = "0.5.3"
+source = "git+https://github.com/hutler/Lode?tag=lode-v0.5.3#aaf2e236a5236a387f3dfecf7a47904d6d096126"
 dependencies = [
  "argon2",
  "async-trait",
@@ -3697,8 +3697,8 @@ dependencies = [
 
 [[package]]
 name = "lode-store"
-version = "0.5.0"
-source = "git+https://github.com/hutler/Lode?rev=e1ebfa78630ee404b664921160406dcffa2c856b#e1ebfa78630ee404b664921160406dcffa2c856b"
+version = "0.5.3"
+source = "git+https://github.com/hutler/Lode?tag=lode-v0.5.3#aaf2e236a5236a387f3dfecf7a47904d6d096126"
 dependencies = [
  "async-trait",
  "blake3",
@@ -3719,8 +3719,8 @@ dependencies = [
 
 [[package]]
 name = "lode-testkit"
-version = "0.5.0"
-source = "git+https://github.com/hutler/Lode?rev=e1ebfa78630ee404b664921160406dcffa2c856b#e1ebfa78630ee404b664921160406dcffa2c856b"
+version = "0.5.3"
+source = "git+https://github.com/hutler/Lode?tag=lode-v0.5.3#aaf2e236a5236a387f3dfecf7a47904d6d096126"
 dependencies = [
  "assert_cmd",
  "axum",
@@ -3747,8 +3747,8 @@ dependencies = [
 
 [[package]]
 name = "lode-validate"
-version = "0.5.0"
-source = "git+https://github.com/hutler/Lode?rev=e1ebfa78630ee404b664921160406dcffa2c856b#e1ebfa78630ee404b664921160406dcffa2c856b"
+version = "0.5.3"
+source = "git+https://github.com/hutler/Lode?tag=lode-v0.5.3#aaf2e236a5236a387f3dfecf7a47904d6d096126"
 dependencies = [
  "lode-core",
  "serde",
@@ -3758,8 +3758,8 @@ dependencies = [
 
 [[package]]
 name = "lode-workspace"
-version = "0.5.0"
-source = "git+https://github.com/hutler/Lode?rev=e1ebfa78630ee404b664921160406dcffa2c856b#e1ebfa78630ee404b664921160406dcffa2c856b"
+version = "0.5.3"
+source = "git+https://github.com/hutler/Lode?tag=lode-v0.5.3#aaf2e236a5236a387f3dfecf7a47904d6d096126"
 dependencies = [
  "blake3",
  "ignore",
