@@ -260,3 +260,12 @@ workspaces and servers use the same storage and configuration formats.
 - The Windows client and server installers show the PowerShell completion command to add to `$PROFILE`.
 - `loded doctor` reports the time and outcome of the last ACME certificate issuance or
   renewal. On upgrade, the check shows `skip` until the first attempt completes.
+
+### 0.5.4 — Windows checkout in deeply nested folders
+
+Update the Windows `lode` client to 0.5.4 if checkout fails with `io` or cannot open
+`.lode/workspace.db` under a long path, including a build agent's `TEMP` directory.
+Retry the original checkout with the same server URL, depot, branch and directory.
+Keep the existing `.lode` folder so Lode can resume a partial download.
+
+A 0.5.3 server can stay in place. The workspace format and configuration are unchanged.
