@@ -274,10 +274,23 @@ pub struct WorkspaceDb {
     conn: Connection,
 }
 
+/// SQLite's default Windows VFS limits paths to 1040 UTF-8 bytes even with the
+/// extended path prefix. Use the long-path VFS for both workspace files.
+pub(crate) fn open_connection(path: &Path) -> rusqlite::Result<Connection> {
+    #[cfg(windows)]
+    {
+        Connection::open_with_flags_and_vfs(path, rusqlite::OpenFlags::default(), "win32-longpath")
+    }
+    #[cfg(not(windows))]
+    {
+        Connection::open(path)
+    }
+}
+
 impl WorkspaceDb {
     /// Opens (creating if needed) and migrates the database at `path`.
     pub fn open(path: &Path) -> Result<Self> {
-        let conn = Connection::open(path)?;
+        let conn = open_connection(path)?;
         conn.busy_timeout(Duration::from_secs(10))?;
         // WAL lets `status` read and refresh while another command holds the workspace lock.
         conn.pragma_update(None, "journal_mode", "WAL")?;

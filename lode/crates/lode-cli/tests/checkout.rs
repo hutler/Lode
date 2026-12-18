@@ -198,6 +198,59 @@ async fn checkout_reproduces_the_depot() {
     assert_eq!(err["error"]["code"], "already_a_workspace");
 }
 
+#[cfg(windows)]
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn checkout_under_a_long_windows_temp_path() {
+    use std::os::windows::ffi::OsStrExt;
+
+    let server = server_with_depot().await;
+    let rev = seed(&server, &[file("marker.txt", b"checkout")]).await;
+    let ws = ws_for(&server);
+    // Cross MAX_PATH first with the hash-named download, then with the database and lock.
+    // A deep Unicode path also exceeds the default SQLite VFS's UTF-8 byte limit.
+    for (min_len, component) in [
+        (200, "nested-directory"),
+        (300, "nested-directory"),
+        (500, "作業用ディレクトリ"),
+    ] {
+        let mut temp = ws.root().join(format!("temporary directory {min_len}"));
+        while temp.as_os_str().encode_wide().count() < min_len {
+            temp.push(component);
+        }
+        std::fs::create_dir_all(&temp).unwrap();
+        let root = temp.join("game");
+        let out = ws
+            .cmd()
+            .env("TEMP", &temp)
+            .env("TMP", &temp)
+            .args(["--json", "checkout", "game"])
+            .arg(&root)
+            .output()
+            .unwrap();
+        assert!(
+            out.status.success(),
+            "{}",
+            String::from_utf8_lossy(&out.stdout)
+        );
+        let result: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+        assert_eq!(result["rev"], rev);
+        assert_eq!(
+            result["workspace"],
+            json!(lode_workspace::paths::canonical(&root).unwrap())
+        );
+        assert_eq!(std::fs::read(root.join("marker.txt")).unwrap(), b"checkout");
+        assert_eq!(
+            std::fs::read_dir(root.join(".lode/tmp")).unwrap().count(),
+            0
+        );
+
+        let dir = root.to_str().unwrap();
+        ws.json(&["-C", dir, "update"]);
+        let status = ws.json(&["-C", dir, "status"]);
+        assert_eq!(status["summary"]["changed"], 0);
+    }
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn an_interrupted_checkout_resumes() {
     let server = server_with_depot().await;
