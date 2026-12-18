@@ -61,10 +61,11 @@ impl Workspace {
     /// Refuses if `root` already is one.
     pub fn create(root: &Path, init: &WorkspaceInit) -> Result<Self> {
         std::fs::create_dir_all(root).at(root)?;
-        let root = paths::canonical(root).at(root)?;
-        let layout = Layout::new(&root);
+        let layout = Layout::from_canonical(root.canonicalize().at(root)?);
         if layout.db().exists() {
-            return Err(WorkspaceError::AlreadyAWorkspace(root));
+            return Err(WorkspaceError::AlreadyAWorkspace(
+                layout.root().to_path_buf(),
+            ));
         }
         layout.create_dirs()?;
         let db = WorkspaceDb::open(&layout.db())?;
@@ -89,21 +90,27 @@ impl Workspace {
 
     /// Opens the workspace whose root is `root`.
     pub fn open(root: &Path) -> Result<Self> {
-        let layout = Layout::new(root);
-        if !layout.db().is_file() {
+        if !root.join(layout::DOT_LODE).join(layout::DB_FILE).is_file() {
             return Err(WorkspaceError::NotAWorkspace(root.to_path_buf()));
         }
-        // Old crashed downloads are not resumed from `tmp/`; they are only space.
+        #[cfg(windows)]
+        let layout = Layout::from_canonical(root.canonicalize().at(root)?);
+        #[cfg(not(windows))]
+        let layout = Layout::new(root);
+        Self::open_layout(layout)
+    }
+
+    fn open_layout(layout: Layout) -> Result<Self> {
         let db = WorkspaceDb::open(&layout.db())?;
         Ok(Self { layout, db })
     }
 
     /// Opens the workspace containing `start` (a directory), searching upwards.
     pub fn discover(start: &Path) -> Result<Self> {
-        let start_abs = paths::canonical(start).at(start)?;
+        let start_abs = start.canonicalize().at(start)?;
         let root = layout::discover(&start_abs)
             .ok_or_else(|| WorkspaceError::NotAWorkspace(start.to_path_buf()))?;
-        Self::open(&root)
+        Self::open_layout(Layout::from_canonical(root))
     }
 
     /// Takes the workspace lock; fails at once if another process holds it.

@@ -38,7 +38,7 @@ impl WorkspaceLock {
                 WorkspaceError::Db(e)
             }
         };
-        let conn = Connection::open(path).map_err(map)?;
+        let conn = crate::db::open_connection(path).map_err(map)?;
         conn.busy_timeout(Duration::ZERO).map_err(map)?;
         // A rollback journal, so `BEGIN EXCLUSIVE` really takes the exclusive file lock (in
         // WAL mode it would not keep readers out, which does not matter here, but it also

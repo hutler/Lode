@@ -23,12 +23,26 @@ pub const IGNORE_FILE: &str = ".lodeignore";
 #[derive(Debug, Clone)]
 pub struct Layout {
     root: PathBuf,
+    dot_lode: PathBuf,
 }
 
 impl Layout {
     /// The layout of the workspace at `root`.
     pub fn new(root: impl Into<PathBuf>) -> Self {
-        Self { root: root.into() }
+        let root = root.into();
+        Self {
+            dot_lode: root.join(DOT_LODE),
+            root,
+        }
+    }
+
+    /// Keep the native Windows extended path for SQLite and tempfile's Win32 calls.
+    /// Only the root used for display and local path comparisons needs the plain spelling.
+    pub(crate) fn from_canonical(root: PathBuf) -> Self {
+        Self {
+            dot_lode: root.join(DOT_LODE),
+            root: crate::paths::simplify(root),
+        }
     }
 
     /// The workspace root.
@@ -38,32 +52,32 @@ impl Layout {
 
     /// `.lode/`.
     pub fn dot_lode(&self) -> PathBuf {
-        self.root.join(DOT_LODE)
+        self.dot_lode.clone()
     }
 
     /// `.lode/workspace.db`.
     pub fn db(&self) -> PathBuf {
-        self.dot_lode().join(DB_FILE)
+        self.dot_lode.join(DB_FILE)
     }
 
     /// `.lode/lock`.
     pub fn lock(&self) -> PathBuf {
-        self.dot_lode().join(LOCK_FILE)
+        self.dot_lode.join(LOCK_FILE)
     }
 
     /// `.lode/cache/`.
     pub fn cache(&self) -> PathBuf {
-        self.dot_lode().join(CACHE_DIR)
+        self.dot_lode.join(CACHE_DIR)
     }
 
     /// `.lode/tmp/`.
     pub fn tmp(&self) -> PathBuf {
-        self.dot_lode().join(TMP_DIR)
+        self.dot_lode.join(TMP_DIR)
     }
 
     /// `.lode/conflicts/`: local content set aside by text conflicts, by id.
     pub fn conflicts(&self) -> PathBuf {
-        self.dot_lode().join(CONFLICTS_DIR)
+        self.dot_lode.join(CONFLICTS_DIR)
     }
 
     /// Creates the directories.
