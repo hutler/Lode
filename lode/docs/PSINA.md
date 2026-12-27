@@ -88,30 +88,60 @@ Returning to standalone requires an explicit transition and a new local login.
 
 ## Pinned sources
 
-Resolve the installation, project, active depot, branch, revision and canonical
-depot-relative path under the current reader. Bind the PSina revision object
-to that exact selection. The Lode content ID is a separate value. Compare it
-when supplied. Never substitute HEAD or accept a path suffix from a caller.
-The M10 read returns the content ID, size and up to 64 KiB from the start.
+T249 extends the private `revision.read` for a linked human. During enrollment,
+verify the active depot ID independently. The public 0.5.4 depot list omits
+this ID. Bind one PSina revision object, for example `rev2`, to this exact
+selection in the trusted adapter for the installation and project.
 
-For suite navigation, obtain the positive numeric `depot_id` from the active
-Lode depot and check the ID and name together on the server for every open,
-including cached previews. Reject a missing or ambiguous binding, a recreated
-depot, an unsafe integer or a changed ACL. The public 0.5.4 depot list omits
-this ID. M10 accepts a registered selection by name and cannot attest a
-caller-supplied depot ID across requests. Keep navigation unavailable until
-the resolver can verify this binding. The M10 gateway handles sign-in,
-identity and logout. Its private work interface stays on the trusted host.
+```json
+{
+  "installation_id": "source-a",
+  "depot": "game",
+  "depot_id": 17,
+  "branch": "main",
+  "revision": 2,
+  "path": "Content/Environment/rock.txt"
+}
+```
 
-The [Shnir resolver](https://github.com/hutler/Shnir/blob/94ce1694fb8b78a7485f942159de9725a74e8335/suite/profile.mjs)
-also requires `path.read` for source links. M10 does not implement that
-capability. Return `unsupported_operation` for this combination. Do not infer
-it from `revision.read` or forward the reader to a raw blob URL.
+The adapter checks the registered selection, project and current PSina
+assignment online for each open. It includes these fields in the existing
+`POST /_psina/work` request with the linked subject, operation, request ID,
+decision ID and deadline. Keep the work interface on the trusted host.
+Never accept a path suffix, substitute HEAD or use an agent or service for
+this read. Both numeric fields must be integers from 1 through 9007199254740991.
+The selection may include an expected `object_id`, the full Lode file ID
+in 64 lowercase hexadecimal digits. The PSina registration key `rev2`
+belongs only to the adapter and PSina.
+
+On success the response includes all six verified fields above, the full
+`object_id`, total `size` in bytes and `prefix_base64` for the first 64 KiB
+or less. Check every coordinate and any expected file ID before display.
+The response carries `Cache-Control: no-store`. A receipt alone grants no
+access. Require fresh checks even when a preview is already available.
+On revocation, loss of contact, missing evidence or a mismatch, withhold
+the preview. Never retry by dropping the pin or using a raw blob URL.
+
+The M10 request omits all three fields `installation_id`, `depot_id` and
+`object_id`. It keeps its original response and retry behavior. It cannot
+verify that a depot name still refers to the same depot. Keep navigation
+disabled until both the adapter and the reader support the pinned contract.
+
+The [Shnir evidence check](https://github.com/hutler/Shnir/blob/9bfc2893b30959e35b0e0a0e8f0f44368fdb3b9a/suite/profile.mjs#L92)
+compares the locator to `observed` from the authorized response. Supply
+the server's fields directly. Keep the resolver's other capability checks
+in place. Return `unsupported_operation` for a reader that also requires
+general `path.read`. Lode does not expose that operation.
 The A10 fixture uses a PSina `path.read` assignment on `assets` to check the
 login session. That assignment alone cannot open a file through the adapter.
 
 ## Pilot acceptance
 
+- From `lode/`, run `cargo test --locked -p lode-mod-shelves --test shelves psina::`
+  with SQLite, then with `LODE_TEST_POSTGRES` set to a disposable database.
+  The `pinned_revision` test denies access to `a.txt` after a successful read,
+  retries the old decision, then recreates the depot with identical content.
+  These tests exercise the local bridge. Test the online assignment separately.
 - On Windows and Linux, run [A10](https://github.com/hutler/PSina/actions/runs/52014376072)
   with SQLite and PostgreSQL. Verify the exact core and adapter, migrations,
   existing authorship, ACLs, shelves, locks and the return to standalone.
