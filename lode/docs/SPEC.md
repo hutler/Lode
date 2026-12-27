@@ -235,6 +235,9 @@ caches on people's computers, and webhook payloads already sent.
 
 ### 5.9 Single sign-on (0.2)
 
+For the optional managed pilot, see the [PSina installation profile](PSINA.md).
+It identifies the tested core and adapter pair and defines how to check a pinned source.
+
 - A server with `[oidc]` in `loded.toml` signs people in through an OpenID Connect provider
   (Google, Microsoft Entra ID, Okta, Keycloak and others). The server is the OIDC client:
   authorization code flow with PKCE; the ID token's signature (RS256 or ES256), issuer,
