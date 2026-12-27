@@ -2,6 +2,16 @@ name: Lode PSina core acceptance
 
 on:
   workflow_dispatch:
+    inputs:
+      psina_sha:
+        description: Optional PSina commit for the linked Linux pilot (supply all three full SHAs)
+        type: string
+      shnir_sha:
+        description: Shnir commit containing suite/profile.mjs
+        type: string
+      sharilla_sha:
+        description: SHARillA commit containing sdk/js/related.mjs
+        type: string
   pull_request:
     paths:
       - ".github/workflows/lode-psina.yml"
@@ -15,13 +25,13 @@ permissions:
 
 jobs:
   core:
-    name: A10 core on ${{ matrix.os }}
+    name: ${{ inputs.psina_sha && 'T249 linked pilot' || 'A10 core' }} on ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-2022, ubuntu-24.04]
+        os: ${{ fromJSON(inputs.psina_sha && '["ubuntu-24.04"]' || '["windows-2022","ubuntu-24.04"]') }}
     defaults:
       run:
         shell: bash
@@ -31,6 +41,16 @@ jobs:
       CARGO_PROFILE_TEST_DEBUG: 0
       PSINA_MAINTENANCE: '1'
     steps:
+      - name: Require immutable revisions for the optional linked pilot
+        if: inputs.psina_sha || inputs.shnir_sha || inputs.sharilla_sha
+        env:
+          PSINA_SHA: ${{ inputs.psina_sha }}
+          SHNIR_SHA: ${{ inputs.shnir_sha }}
+          SHARILLA_SHA: ${{ inputs.sharilla_sha }}
+        run: |
+          for sha in "$PSINA_SHA" "$SHNIR_SHA" "$SHARILLA_SHA"; do
+            [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || { echo "Supply three full commit SHAs"; exit 1; }
+          done
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
           fetch-depth: 0
@@ -38,8 +58,26 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
           repository: hutler/PSina
-          ref: 6d813f77055237942dd6a4f6346d32f5f1a4780e
+          ref: ${{ inputs.psina_sha || '6d813f77055237942dd6a4f6346d32f5f1a4780e' }}
           path: psina-lab
+          persist-credentials: false
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        if: inputs.psina_sha
+        with:
+          repository: hutler/Shnir
+          ref: ${{ inputs.shnir_sha }}
+          path: shnir-lab
+          sparse-checkout: suite/profile.mjs
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        if: inputs.psina_sha
+        with:
+          repository: hutler/SHARillA
+          ref: ${{ inputs.sharilla_sha }}
+          path: sharilla-lab
+          sparse-checkout: sdk/js/related.mjs
+          sparse-checkout-cone-mode: false
           persist-credentials: false
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
         with:
@@ -65,3 +103,10 @@ jobs:
       - name: Check sign-in, ACLs, exact revisions, agent shelves, revocation and recovery
         working-directory: psina-lab
         run: LODE_BIN=../lode/target/debug node scripts/test-lode.mjs
+      - name: Check linked human previews, depot replacement and revocation on both databases
+        if: inputs.psina_sha
+        working-directory: lode
+        run: |
+          git -C ../shnir-lab rev-parse HEAD HEAD:suite/profile.mjs
+          git -C ../sharilla-lab rev-parse HEAD HEAD:sdk/js/related.mjs
+          node crates/lode-mod-shelves/tests/psina-linked.mjs ../psina-lab ../shnir-lab ../sharilla-lab

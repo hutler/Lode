@@ -170,7 +170,18 @@ login session. That assignment alone cannot open a file through the adapter.
   verify the content ID, then test depot replacement and revocation with a
   warm preview cache. Record the tested versions and any unavailable operations.
 
-### Local linked preview test
+### Linked preview test
+
+The `Lode PSina core acceptance` workflow runs the pinned A10 checks on
+Windows and Ubuntu for pull requests. To qualify a specific combination,
+run the same workflow manually on the Lode branch under test. Supply the
+three full commit IDs `psina_sha`, `shnir_sha` and `sharilla_sha` from the
+trusted repositories. This runs A10 against that PSina revision on Ubuntu,
+followed by the linked preview test. Verify the Lode commit and all three
+peer revisions in the run log. Leaving all three inputs empty keeps the
+regular A10 matrix and its existing PSina revision.
+
+#### Run locally
 
 The [manual test](../crates/lode-mod-shelves/tests/psina-linked.mjs) uses
 three trusted local checkouts. Prepare the PSina A10 lab with its locked
