@@ -154,3 +154,29 @@ login session. That assignment alone cannot open a file through the adapter.
 - Before enabling source links, advance HEAD, re-open the pinned revision,
   verify the content ID, then test depot replacement and revocation with a
   warm preview cache. Record the tested versions and any unavailable operations.
+
+### Local linked preview test
+
+The [manual test](../crates/lode-mod-shelves/tests/psina-linked.mjs) uses
+three trusted local checkouts. Prepare the PSina A10 lab with its locked
+Node dependencies, `psina` and `lab-cert` in the default debug build.
+Pass the PSina, Shnir and SHARillA source directories in that order. From
+`lode/` on an unprivileged x64 host with Node 24 or later, run
+
+```sh
+cargo build --locked --bin lode --bin loded
+node crates/lode-mod-shelves/tests/psina-linked.mjs /path/to/PSina /path/to/Shnir /path/to/SHARillA
+```
+
+The test starts fresh loopback services and creates its own accounts and
+depots. It uses only a `revision.read` assignment. It exercises Shnir's
+target evidence check and the SDK's in-memory preview on both backends.
+It delays a valid response across an ACL denial, replaces the depot, revokes
+the assignment before adapter sync, then tests a fresh session during an
+issuer outage. It does not activate navigation.
+
+Use `lode --json --version`, `lode --json doctor` and `lode --json whoami`
+to check the build, connectivity and current identity. A successful identity
+check can coexist with a denied path or a replaced depot. Run the exact
+authorized read again before showing a preview. The current doctor report
+does not attest the installation profile or the adapter version.
