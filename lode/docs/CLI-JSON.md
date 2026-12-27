@@ -127,6 +127,38 @@ shape (no envelope) with the checks `config`, `data_dir`, `disk`, `certificate`,
 and result of the last completed issuance for the configured domain and ACME directory. Failure
 or an unreadable record gives `warn`. A missing record or disabled ACME gives `skip`.
 
+### `lode --json doctor --profile FILE`
+
+Check a local [PSina installation list](PSINA.md#public-profile) offline.
+Relative file names respect `-C`. Omit the server URL, `--server` and
+`--insecure`. The client ignores stored logins, server settings and the
+workspace. The report omits file names, URLs, installation identifiers,
+credentials and raw errors.
+
+Exit 0 means the Lode entries are compatible with the supported profile.
+The result includes the client `version`, `build`, `api`, `schema_version`,
+`profile_compatible: true` and `profile_mode: "connected"`. The mode describes
+the supplied file. The actual server may still be standalone. Each element
+of `installations` represents a Lode entry in file order with `adapter_version`
+and the declared `roles.human`, `roles.agent` and `roles.service` operation
+lists. The M10 label always yields `pinned_read: false`.
+
+Exit 1 returns the usual error envelope. The diagnostic fields are under
+`error.details` with `profile_compatible: false`. Exit 2 indicates incorrect
+command usage. The following codes apply to the offline check.
+
+| Code | Action |
+| --- | --- |
+| `profile_unavailable` | Select a readable local file. |
+| `invalid_profile` | Check the JSON, required fields, HTTPS origins and numeric IDs. |
+| `unsupported_version` | Check the schema, contract, capability, Lode and adapter versions against the supported pair. |
+| `binding_mismatch` | Check that Lode is present, installation and client IDs are unique, and project and depot mappings agree. |
+| `unsupported_operation` | Remove unsupported Lode operations from the profile. General `path.read` is unavailable. |
+
+Both outcomes report `online_checked: false`, `identity_checked: false`,
+`adapter_verified: false` and `resource_access: "not_checked"`. A successful
+sign-in checked separately can still coexist with a denied path.
+
 ### `lode checkout <url>/<depot> [dir]`
 
 `{ "workspace", "server", "depot", "branch", "rev", "files", "fetched", "downloaded", "bytes_downloaded", "bytes_reused", "obliterated", "resumed": bool }`

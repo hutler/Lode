@@ -7,4 +7,5 @@ pub use lode_ops::cmd::{
 };
 
 pub mod mcp;
+pub mod profile;
 pub mod self_update;

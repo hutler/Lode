@@ -24,6 +24,15 @@ enum Operation {
     Propose,
 }
 
+// Plain Option would allow a null pin to silently select the old M10 request.
+fn present<'de, D, T>(d: D) -> Result<Option<T>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+    T: Deserialize<'de>,
+{
+    T::deserialize(d).map(Some)
+}
+
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 struct Command {
@@ -34,11 +43,50 @@ struct Command {
     branch: String,
     path: String,
     revision: u64,
+    // Omit absent fields from the receipt binding to preserve existing M10 retries.
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    installation_id: Option<String>,
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    depot_id: Option<i64>,
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    object_id: Option<String>,
     request_id: Uuid,
     decision_id: Uuid,
     // A revalidated retry may carry a new deadline but never a different action.
     #[serde(skip_serializing)]
     expires_at_ms: i64,
+}
+
+impl Command {
+    fn check_pin(&self, peer: &PsinaPeer) -> ApiResult<()> {
+        // The adapter and suite exchange JSON numbers with JavaScript.
+        const MAX_SAFE: i64 = (1 << 53) - 1;
+        match (self.installation_id.as_deref(), self.depot_id) {
+            (None, None) if self.object_id.is_none() => Ok(()),
+            (Some(site), Some(id))
+                if self.operation == Operation::Read
+                    && self.agent.is_none()
+                    && site == peer.installation()
+                    && (1..=MAX_SAFE).contains(&id)
+                    && self.revision <= MAX_SAFE as u64 =>
+            {
+                Ok(())
+            }
+            _ => Err(denied()),
+        }
+    }
 }
 
 #[derive(Deserialize)]
@@ -150,6 +198,7 @@ pub(super) async fn work(
     request: Request,
 ) -> ApiResult<Response> {
     let cmd: Command = decode(request).await?;
+    cmd.check_pin(&peer)?;
     let path = DepotPath::parse(&cmd.path).map_err(|_| denied())?;
     if path.as_str() != cmd.path
         || cmd.revision == 0
@@ -177,6 +226,9 @@ pub(super) async fn work(
         .resolve(&identity.owner, &cmd.depot)
         .await
         .map_err(|_| denied())?;
+    if cmd.depot_id.is_some_and(|id| id != depot.id.0) {
+        return Err(denied());
+    }
     let target = depots
         .readable_rev(&identity.owner, depot.id, cmd.revision)
         .await
@@ -199,7 +251,12 @@ pub(super) async fn work(
         .map_err(|_| denied())?
         .filter(|e| e.kind == EntryKind::File)
         .ok_or_else(denied)?;
-    if ctx.blobs().is_obliterated(depot.id, &entry.id).await? {
+    if cmd
+        .object_id
+        .as_ref()
+        .is_some_and(|id| id != &entry.id.to_string())
+        || ctx.blobs().is_obliterated(depot.id, &entry.id).await?
+    {
         return Err(denied());
     }
     let object = entry.id;
@@ -282,9 +339,13 @@ pub(super) async fn work(
         .meta()
         .store()
         .write(move |tx| {
-            if tx
-                .depot_by_name(&cmd.depot)?
-                .is_none_or(|d| d.id != depot.id)
+            // The immutable root binds the exact path to the full file ID we
+            // resolved above. Recheck that root without doing blob I/O in SQL.
+            if (cmd.depot_id.is_some()
+                && tx.psina_installation()?.as_deref() != Some(peer.installation()))
+                || tx
+                    .depot_by_name(&cmd.depot)?
+                    .is_none_or(|d| d.id != depot.id)
                 || tx
                     .branch(depot.id, &cmd.branch)?
                     .is_none_or(|b| b.id != branch || (propose && b.state != BranchState::Active))
@@ -338,8 +399,15 @@ pub(super) async fn work(
                 return Err(MetaError::BadValue("adapter work expired".into()));
             }
             let mut result = ticket.response(&receipt, duplicate);
+            if cmd.depot_id.is_some() {
+                // These are the resolved rows just rechecked in this transaction.
+                result["installation_id"] = json!(peer.installation());
+                result["depot_id"] = json!(depot.id.0);
+                result["depot"] = json!(depot.name);
+                result["branch"] = json!(target.branch.name);
+            }
             result["path"] = json!(path.as_str());
-            result["revision"] = json!(cmd.revision);
+            result["revision"] = json!(target.rev.num);
             result["object_id"] = json!(object.to_string());
             Ok(Some((result, propose && !duplicate)))
         })

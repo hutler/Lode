@@ -238,6 +238,13 @@ caches on people's computers, and webhook payloads already sent.
 For the optional managed pilot, see the [PSina installation profile](PSINA.md).
 It identifies the tested core and adapter pair and defines how to check a pinned source.
 
+**Offline profile check (T249).** `lode --json doctor --profile FILE` checks
+the public installation list against the supported Lode profile without
+contacting a server or using stored credentials. It reports declared operations
+and compatibility without exposing file names, URLs, identifiers or secrets.
+It cannot establish the running server's mode, a current sign-in or permission
+to read a resource. The ordinary `lode doctor [URL]` checks remain unchanged.
+
 **Optional PSina policy (T244).** Standalone is the default. A pilot covers the
 selected legacy users and their agents. Managed mode covers the installation,
 including administrators. Prepare local recovery and a verified inventory before
@@ -310,6 +317,16 @@ owner and any named agent. A proposal additionally requires that agent and the
 shelve scope. Submit is unavailable. The adapter checks the signed delegation
 online before calling the product. The server rechecks identities, ACLs and
 the deadline in the same transaction as the receipt and any new shelf.
+
+**Pinned human reads (T249).** The trusted adapter may pin a private
+`revision.read` to an `installation_id` and a numeric `depot_id` together.
+The server checks the installation and the active depot by name and ID
+before reading the file. It returns the verified installation, depot ID,
+depot name, branch, revision, canonical path and full file ID with the
+preview. A supplied `object_id` must match that file exactly. A missing
+half of the pair, a null pin or a mismatch denies the read. The original
+M10 form remains available for unpinned operations. It cannot verify
+a source link. See [pinned sources](PSINA.md#pinned-sources).
 
 - `lode shelve [-c <changelist>] -m <description>` uploads pending changes as a shelf and,
   unless `--keep` is given, reverts them locally.

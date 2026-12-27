@@ -258,6 +258,17 @@ return a matching historical receipt. No file data is returned by this lookup.
 The shelf module receives request-scoped callers through ModuleCtx. It never
 issues a general agent token. Reconciliation uses the original pair of UUIDs.
 
+**Pinned revision reads (T249).** The adapter checks the current human's
+assignment online for the registered revision. Before blob access, Lode
+matches the installation to the authenticated peer, the depot name to its
+active ID and any expected file ID to the entry at the canonical path.
+The receipt transaction rechecks the installation, live depot, branch,
+revision and immutable root. The same root binds the path to the same full
+file ID without a second tree traversal in SQL. The transaction also checks
+object visibility, identity, deadline and path access on every retry.
+Only after commit can the server send the preview. The receipt digest binds
+all supplied pin fields. Omitting them entirely preserves M10 digests.
+
 **Postgres (T153).** `[database] kind = "postgres"` with `url` or `url_file` puts the same
 schema in Postgres 14+: `BIGINT` for every integer, `BYTEA` for blobs, identity columns for
 ids, `TEXT COLLATE "C"` so text orders by bytes as in SQLite (the path range queries rely on
