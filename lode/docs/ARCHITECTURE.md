@@ -232,6 +232,32 @@ and ship their own migrations. Each step has an SQLite and a Postgres form
 (`Migration::sql`, `Migration::postgres`; core files `NNNN_name.sql` and
 `NNNN_name.postgres.sql`).
 
+**PSina policy (T244).** Core migration 10 stores one installation, exact
+principal bindings, the pilot roster, a token origin tied to its owner by foreign
+key, and revoked session IDs. It leaves local SSO and history intact. The optional
+product adapter and server run on a dedicated, trusted host. Keep loded on a
+private loopback listener. Never forward /_psina. Configure LODE_PSINA_INSTALLATION,
+LODE_PSINA_PORT (the adapter callback), and LODE_PSINA_KEY_FILE (absolute path,
+64 lowercase hex characters from 32 random bytes, owner only). Use independent
+keys and ports per installation. Protect the local listener from other users.
+
+POST /_psina requires direct loopback and the adapter bearer secret. Its commands
+identify a local token, link an existing user, apply a confirmed mode, exchange
+a linked subject for a short session and revoke a session. The adapter verifies
+OIDC and asks PSina over mTLS. A marked token only serves the identity endpoint
+after a fresh, nonce-bound authenticated callback. The callback never carries a
+bearer. An unavailable adapter or missing token marker denies managed access.
+A mode change is a policy transition on the upgraded schema. A schema downgrade
+requires a verified backup and reconciliation of credentials.
+
+**PSina work receipts (T245).** Shelves migration 2 records a unique request
+and decision, the digest binding the operation and identities, a receipt ID
+and an optional shelf ID. POST /_psina/work requires the private adapter
+credential and a deadline within five seconds. POST /_psina/receipt can only
+return a matching historical receipt. No file data is returned by this lookup.
+The shelf module receives request-scoped callers through ModuleCtx. It never
+issues a general agent token. Reconciliation uses the original pair of UUIDs.
+
 **Postgres (T153).** `[database] kind = "postgres"` with `url` or `url_file` puts the same
 schema in Postgres 14+: `BIGINT` for every integer, `BYTEA` for blobs, identity columns for
 ids, `TEXT COLLATE "C"` so text orders by bytes as in SQLite (the path range queries rely on

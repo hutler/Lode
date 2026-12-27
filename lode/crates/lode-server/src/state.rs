@@ -21,6 +21,7 @@ use crate::perm::Permissions;
 #[derive(Clone)]
 pub struct AppState {
     inner: Arc<Inner>,
+    pub(crate) psina: Option<Arc<crate::auth::psina::Bridge>>,
 }
 
 struct Inner {
@@ -93,6 +94,7 @@ impl AppState {
         let chunked = ChunkedStore::new(blobs, config.limits.max_blob_size);
         let blobs: Arc<dyn BlobStore> = Arc::new(chunked.clone());
         let state = Self {
+            psina: crate::auth::psina::Bridge::from_env().map(Arc::new),
             inner: Arc::new(Inner {
                 meta,
                 trees: TreeLoader::new(blobs.clone(), TREE_CACHE_ENTRIES),

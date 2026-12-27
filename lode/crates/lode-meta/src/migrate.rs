@@ -92,6 +92,12 @@ pub const CORE_MIGRATIONS: MigrationSet = MigrationSet {
             sql: include_str!("../migrations/core/0009_password_change.sql"),
             postgres: include_str!("../migrations/core/0009_password_change.postgres.sql"),
         },
+        Migration {
+            version: 10,
+            name: "psina",
+            sql: include_str!("../migrations/core/0010_psina.sql"),
+            postgres: include_str!("../migrations/core/0010_psina.postgres.sql"),
+        },
     ],
 };
 

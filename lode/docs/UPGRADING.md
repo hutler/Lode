@@ -15,6 +15,20 @@ How to move a server and its clients from one release to the next. The user guid
 - `loded.toml` keys are never removed within a major version. A new release may add keys;
   the defaults keep the old behaviour unless the release notes say otherwise.
 
+## After 0.5.4 · PSina pilot
+
+Back up the server before starting a build that includes the PSina bridge.
+It upgrades core metadata from schema 9 to 10 and the shelves module from
+1 to 2 on both SQLite and PostgreSQL. Existing standalone installations
+continue to use local authentication or their configured OIDC provider.
+
+For connected installations, verify the [installation profile](PSINA.md),
+the external adapter and the recovery plan before enrolling a pilot group.
+Managed mode covers administrators too. To return to standalone, confirm the
+transition through the adapter and sign in again locally. Removing bridge
+settings cannot restore local access. To downgrade the database, restore the
+pre-upgrade backup and reconcile revoked credentials before serving clients.
+
 ## Server
 
 1. Read the release notes for anything marked "upgrade note".

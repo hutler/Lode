@@ -4,7 +4,7 @@ use lode_core::tree::FLAG_EXECUTABLE;
 use lode_core::{Change, ChangeAction, CopyFrom, DepotId, DepotPath, EntryKind, ObjectId};
 use lode_meta::{vals, MetaError, Migration, Millis, Result, Row, Sql};
 
-pub(crate) const MIGRATIONS: &[Migration] = &[Migration {
+const INIT: Migration = Migration {
     version: 1,
     name: "init",
     sql: "CREATE TABLE mod_shelves_shelf (
@@ -65,7 +65,30 @@ pub(crate) const MIGRATIONS: &[Migration] = &[Migration {
               copy_from_rev  BIGINT,
               PRIMARY KEY (shelf_id, path)
           );",
-}];
+};
+
+// Keep the receipt even after a shelf or depot is purged. Only the digest of
+// the approved operation survives, never the path or contents.
+const PSINA: Migration = Migration {
+    version: 2,
+    name: "psina_receipts",
+    sql: "CREATE TABLE mod_shelves_psina_receipt (
+              request_id  TEXT NOT NULL PRIMARY KEY,
+              decision_id TEXT NOT NULL UNIQUE,
+              receipt_id  TEXT NOT NULL UNIQUE,
+              binding     TEXT NOT NULL,
+              shelf_id    INTEGER
+          );",
+    postgres: "CREATE TABLE mod_shelves_psina_receipt (
+              request_id  TEXT COLLATE \"C\" NOT NULL PRIMARY KEY,
+              decision_id TEXT COLLATE \"C\" NOT NULL UNIQUE,
+              receipt_id  TEXT COLLATE \"C\" NOT NULL UNIQUE,
+              binding     TEXT COLLATE \"C\" NOT NULL,
+              shelf_id    BIGINT
+          );",
+};
+
+pub(crate) const MIGRATIONS: &[Migration] = &[INIT, PSINA];
 
 /// Shelf states as stored.
 pub(crate) const OPEN: &str = "open";

@@ -6,6 +6,7 @@ use crate::vals;
 use lode_core::{DepotId, ObjectId};
 
 use crate::error::unique;
+use crate::psina::{PsinaLink, PsinaMode, PsinaToken};
 use crate::rows::*;
 use crate::{MetaError, ReadTx, Result, WriteTx};
 
@@ -188,6 +189,83 @@ pub fn in_chain(chain: &[HistorySegment], branch: BranchId, num: u64) -> bool {
 pub trait Reads {
     /// The connection the queries run on.
     fn db(&self) -> &dyn Sql;
+
+    /// The one installation bound to this database, set by its first explicit link.
+    fn psina_installation(&self) -> Result<Option<String>> {
+        self.db()
+            .value("SELECT installation FROM psina_state WHERE id = 1", vals![])
+    }
+
+    /// Current authentication mode, independent of legacy single sign-on.
+    fn psina_mode(&self) -> Result<PsinaMode> {
+        let mode: String = self
+            .db()
+            .value("SELECT mode FROM psina_state WHERE id = 1", vals![])?;
+        match mode.as_str() {
+            "standalone" => Ok(PsinaMode::Standalone),
+            "pilot" => Ok(PsinaMode::Pilot),
+            "managed" => Ok(PsinaMode::Managed),
+            _ => Err(MetaError::BadValue("unknown PSina mode".into())),
+        }
+    }
+
+    /// Whether this principal requires PSina. Pilot agents follow their owners.
+    fn psina_managed(&self, id: PrincipalId) -> Result<bool> {
+        match self.psina_mode()? {
+            PsinaMode::Standalone => Ok(false),
+            PsinaMode::Managed => Ok(true),
+            PsinaMode::Pilot => {
+                let n: i64 = self.db().value(
+                    "SELECT count(*) FROM psina_pilot WHERE principal_id = ?1 \
+                     OR principal_id = (SELECT owner_id FROM principal WHERE id = ?1)",
+                    vals![id.0],
+                )?;
+                Ok(n != 0)
+            }
+        }
+    }
+
+    /// Explicit link, retained for history even when the principal is disabled or deleted.
+    fn psina_link(&self, principal: PrincipalId) -> Result<Option<PsinaLink>> {
+        self.db().query_opt(
+            "SELECT installation, subject FROM psina_link WHERE principal_id = ?1",
+            vals![principal.0],
+            |r| {
+                Ok(PsinaLink {
+                    installation: r.get(0)?,
+                    subject: r.get(1)?,
+                    principal_id: principal,
+                })
+            },
+        )
+    }
+
+    /// Only an exact link to an active user resolves. This does not check the mode.
+    fn psina_principal(&self, installation: &str, subject: &str) -> Result<Option<PrincipalId>> {
+        self.db().query_opt(
+            "SELECT p.id FROM psina_link l JOIN principal p ON p.id = l.principal_id \
+             WHERE l.installation = ?1 AND l.subject = ?2 AND p.kind = 'user' \
+             AND p.disabled = 0 AND p.deleted_at IS NULL",
+            vals![installation, subject],
+            |r| Ok(PrincipalId(r.get(0)?)),
+        )
+    }
+
+    /// Provenance of an exchanged token. Local tokens have no such row.
+    fn psina_token(&self, id: TokenId) -> Result<Option<PsinaToken>> {
+        self.db().query_opt(
+            "SELECT l.installation, l.subject, t.session_id FROM psina_token t \
+             JOIN psina_link l ON l.principal_id = t.principal_id WHERE t.token_id = ?1",
+            vals![id.0],
+            |r| {
+                Ok(PsinaToken {
+                    installation: r.get(0)?,
+                    subject: r.get(1)?,
+                    session_id: r.get(2)?,
+                })
+            },
+        )
+    }
 
     /// A live depot by name; depots in the trash are left out.
     fn depot_by_name(&self, name: &str) -> Result<Option<DepotRow>> {

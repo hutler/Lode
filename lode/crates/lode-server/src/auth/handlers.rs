@@ -33,6 +33,7 @@ use crate::state::AppState;
 /// The authentication, token and principal/group administration routes.
 pub fn routes() -> Router<AppState> {
     Router::new()
+        .route("/_psina", post(super::psina::bridge))
         .route(paths::LOGIN, post(login))
         .route(paths::PASSWORD, post(change_password))
         .route(paths::WHOAMI, get(whoami))
@@ -183,8 +184,11 @@ pub(crate) async fn issue_token(
     let row = state
         .meta()
         .write(move |tx| {
+            if tx.psina_managed(principal)? {
+                return Ok(None);
+            }
             let id = tx.create_token(principal, &name, &hash, &scopes, expires_at, now)?;
-            Ok(TokenRow {
+            Ok(Some(TokenRow {
                 id,
                 principal_id: principal,
                 name,
@@ -193,9 +197,10 @@ pub(crate) async fn issue_token(
                 expires_at,
                 last_used_at: None,
                 created_at: now,
-            })
+            }))
         })
-        .await?;
+        .await?
+        .ok_or_else(|| ApiError::new(ErrorCode::Unauthenticated, "local sign-in unavailable"))?;
     Ok((token, row))
 }
 
@@ -310,8 +315,14 @@ pub(crate) async fn change_own_password(
     let id = principal.id;
     state
         .meta()
-        .write(move |tx| tx.set_password_hash(id, Some(&hash)))
-        .await?;
+        .write(move |tx| {
+            if tx.psina_managed(id)? {
+                return Ok(None);
+            }
+            tx.set_password_hash(id, Some(&hash)).map(Some)
+        })
+        .await?
+        .ok_or_else(|| ApiError::new(ErrorCode::Unauthenticated, "local sign-in unavailable"))?;
     tracing::info!(principal = %principal.name, "password changed by its owner");
     Ok(principal)
 }
@@ -336,7 +347,12 @@ async fn verify_name_and_password(
     let lookup = name.to_owned();
     let principal = state
         .meta()
-        .read(move |tx| tx.principal_by_name(&lookup))
+        .read(move |tx| {
+            let Some(user) = tx.principal_by_name(&lookup)? else {
+                return Ok(None);
+            };
+            Ok((!tx.psina_managed(user.id)?).then_some(user))
+        })
         .await?;
     // Agents and disabled accounts cannot sign in with a password; they still pay for one
     // hash so the answer does not reveal which case applied.

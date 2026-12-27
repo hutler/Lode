@@ -96,7 +96,10 @@ impl FromRequestParts<AppState> for Caller {
             .map(str::trim)
             .filter(|t| t.starts_with(TOKEN_PREFIX))
             .ok_or_else(|| unauthenticated("malformed bearer token"))?;
-        let caller = authenticate(state, token).await?;
+        let whoami = parts.method == axum::http::Method::GET
+            && parts.uri.path() == lode_proto::consts::paths::WHOAMI
+            && parts.uri.query().is_none();
+        let caller = authenticate_request(state, token, whoami).await?;
         parts.extensions.insert(caller.clone());
         Ok(caller)
     }
@@ -104,6 +107,15 @@ impl FromRequestParts<AppState> for Caller {
 
 /// Resolves a bearer token to a caller.
 pub(crate) async fn authenticate(state: &AppState, token: &str) -> Result<Caller, ApiError> {
+    // Non-HTTP consumers (including the web session and modules) have no PSina route.
+    authenticate_request(state, token, false).await
+}
+
+async fn authenticate_request(
+    state: &AppState,
+    token: &str,
+    whoami: bool,
+) -> Result<Caller, ApiError> {
     let hash = hash_token(token);
     let now = state.clock().now_ms();
     let found = state
@@ -115,6 +127,15 @@ pub(crate) async fn authenticate(state: &AppState, token: &str) -> Result<Caller
             let Some(principal) = tx.principal(row.principal_id)? else {
                 return Ok(None);
             };
+            let marker = tx.psina_token(row.id)?;
+            if tx.psina_managed(principal.id)? != marker.is_some() {
+                return Ok(None);
+            }
+            if let Some(marker) = &marker {
+                if !whoami || !super::psina::linked(tx, &principal, marker)? {
+                    return Ok(None);
+                }
+            }
             // An agent is disabled with its owner (SPEC §7.1).
             let owner_disabled = match principal.owner_id {
                 Some(o) if principal.kind == lode_meta::PrincipalKind::Agent => {
@@ -123,10 +144,10 @@ pub(crate) async fn authenticate(state: &AppState, token: &str) -> Result<Caller
                 _ => false,
             };
             let groups = tx.groups_of(principal.id)?;
-            Ok(Some((row, principal, groups, owner_disabled)))
+            Ok(Some((row, principal, groups, owner_disabled, marker)))
         })
         .await?;
-    let Some((row, principal, groups, owner_disabled)) = found else {
+    let Some((row, principal, groups, owner_disabled, marker)) = found else {
         return Err(unauthenticated("invalid token"));
     };
     if !ct_eq(&row.hash, &hash) {
@@ -140,6 +161,33 @@ pub(crate) async fn authenticate(state: &AppState, token: &str) -> Result<Caller
     }
     if owner_disabled {
         return Err(unauthenticated("the agent's owner is disabled"));
+    }
+    if let Some(marker) = marker {
+        let invalid = || unauthenticated("invalid token");
+        let adapter = state.psina.as_ref().ok_or_else(invalid)?;
+        let id = row.id;
+        let user = principal.id;
+        if row.scopes.as_slice() != [super::SCOPE_READ]
+            || row.expires_at.is_none()
+            || !adapter.authorize(&marker, user, id).await
+        {
+            return Err(invalid());
+        }
+        // A logout or cutover may have raced the callback. Never hold a transaction
+        // open across the network; check the same token again before returning.
+        let valid = state
+            .meta()
+            .read(move |tx| {
+                Ok(tx
+                    .token_by_hash(&hash)?
+                    .is_some_and(|t| t.id == id && t.principal_id == user)
+                    && tx.psina_managed(user)?
+                    && tx.principal(user)?.is_some_and(|p| !p.disabled))
+            })
+            .await?;
+        if !valid || row.expires_at.is_some_and(|e| e <= state.clock().now_ms()) {
+            return Err(invalid());
+        }
     }
     let stale = match row.last_used_at {
         Some(last) => now - last >= TOUCH_INTERVAL_MS,

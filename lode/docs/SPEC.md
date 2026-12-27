@@ -238,6 +238,16 @@ caches on people's computers, and webhook payloads already sent.
 For the optional managed pilot, see the [PSina installation profile](PSINA.md).
 It identifies the tested core and adapter pair and defines how to check a pinned source.
 
+**Optional PSina policy (T244).** Standalone is the default. A pilot covers the
+selected legacy users and their agents. Managed mode covers the installation,
+including administrators. Prepare local recovery and a verified inventory before
+confirming a transition. A protected principal cannot use a local password, a
+legacy SSO token or implicit creation to bypass the policy. Identity is the exact
+installation and subject paired with an existing user after both logins and
+consent. Changes of email never change the link. Transition invalidates affected
+tokens. Returning to standalone requires a fresh local login. An unavailable
+adapter never switches the policy.
+
 - A server with `[oidc]` in `loded.toml` signs people in through an OpenID Connect provider
   (Google, Microsoft Entra ID, Okta, Keycloak and others). The server is the OIDC client:
   authorization code flow with PKCE; the ID token's signature (RS256 or ES256), issuer,
@@ -291,6 +301,15 @@ It identifies the tested core and adapter pair and defines how to check a pinned
 - `lode locks` lists locks with owner, time and comment.
 
 ### 6.2 Shelves
+
+**PSina work (T245).** The local adapter may request one file at an exact
+revision or propose deleting that file in a new shelf for human review.
+The read returns the object ID, size and up to 64 KiB of content. Every request
+requires current read access on the exact depot, branch and path for the linked
+owner and any named agent. A proposal additionally requires that agent and the
+shelve scope. Submit is unavailable. The adapter checks the signed delegation
+online before calling the product. The server rechecks identities, ACLs and
+the deadline in the same transaction as the receipt and any new shelf.
 
 - `lode shelve [-c <changelist>] -m <description>` uploads pending changes as a shelf and,
   unless `--keep` is given, reverts them locally.
