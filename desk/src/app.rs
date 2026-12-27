@@ -753,6 +753,10 @@ impl App {
             return;
         };
         match w.get_dialog() {
+            Dialog::Shnir => {
+                self.clear_shnir(&w);
+                w.set_dialog(Dialog::None);
+            }
             Dialog::AssetSearch => {
                 self.search.cancel();
                 w.set_dialog(Dialog::None);

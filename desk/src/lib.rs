@@ -19,6 +19,7 @@ pub mod history;
 pub mod instance;
 pub mod links;
 pub mod merge;
+mod shnir;
 pub mod team;
 pub mod update;
 pub mod validation;

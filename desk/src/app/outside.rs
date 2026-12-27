@@ -1,7 +1,7 @@
 //! What reaches the window from outside it (T135): `lode://` links handed to the app, links
 //! copied from it, and updates of the app itself.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::future::Future;
 use std::rc::Rc;
 use std::time::Duration;
@@ -32,6 +32,7 @@ pub(super) struct OutsideState {
     pending: RefCell<Option<Link>>,
     /// A link that arrived while another dialog was open; shown when it closes.
     queued: RefCell<Option<String>>,
+    preview_generation: Cell<u64>,
     updater: Updater,
     /// The version on offer, with its package.
     found: RefCell<Option<Found>>,
@@ -54,6 +55,7 @@ impl OutsideState {
             choices,
             pending: RefCell::new(None),
             queued: RefCell::new(None),
+            preview_generation: Cell::new(0),
             updater,
             found: RefCell::new(None),
             later: RefCell::new(None),
@@ -259,6 +261,7 @@ impl App {
             Dialog::LinkRefused,
             Dialog::LinkChoose,
             Dialog::LinkNone,
+            Dialog::Shnir,
             Dialog::About,
         ];
         let dialog = w.get_dialog();
@@ -268,6 +271,46 @@ impl App {
             return;
         }
         let l = w.global::<Links>();
+        let launch = crate::shnir::launch(&text);
+        if dialog == Dialog::Shnir || launch.is_some() {
+            self.clear_shnir(&w);
+        }
+        if let Some(launch) = launch {
+            l.set_link(LinkState::default());
+            w.set_dialog(Dialog::Shnir);
+            let id = match launch {
+                Ok(id) => id,
+                Err(e) => {
+                    l.set_preview_status(e.message().into());
+                    return;
+                }
+            };
+            l.set_preview_status("Checking access with Shnir, PSina and Lode…".into());
+            let me = Rc::clone(self);
+            let generation = self.outside.preview_generation.get();
+            spawn(async move {
+                let result = me.desk.shnir_preview(id).await;
+                let Some(w) = me.window.upgrade() else { return };
+                if w.get_dialog() != Dialog::Shnir
+                    || me.outside.preview_generation.get() != generation
+                {
+                    return;
+                }
+                let l = w.global::<Links>();
+                match result {
+                    Err(e) => l.set_preview_status(e.message().into()),
+                    Ok(p) => {
+                        l.set_preview_title(p.title.into());
+                        l.set_preview_path(p.path.into());
+                        l.set_preview_object(p.object.into());
+                        l.set_preview_size(p.size.into());
+                        l.set_preview_content(p.content.into());
+                        l.set_preview_status("".into());
+                    }
+                }
+            });
+            return;
+        }
         let link = match links::parse(&text) {
             Ok(link) => link,
             Err(e) => {
@@ -333,6 +376,18 @@ impl App {
                 w.set_dialog(Dialog::LinkChoose);
             }
         }
+    }
+
+    pub(super) fn clear_shnir(&self, w: &AppWindow) {
+        let generation = &self.outside.preview_generation;
+        generation.set(generation.get().wrapping_add(1));
+        let l = w.global::<Links>();
+        l.set_preview_title("".into());
+        l.set_preview_path("".into());
+        l.set_preview_object("".into());
+        l.set_preview_size("".into());
+        l.set_preview_content("".into());
+        l.set_preview_status("".into());
     }
 
     /// Shows a link that waited for a dialog to close.

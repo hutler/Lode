@@ -310,6 +310,20 @@ opened. Links never carry user names or passwords.
 
 ![A refused link](guide/link-refused-light.png)
 
+### Open a pinned source from Shnir
+
+For a connected installation on Windows or Linux, first
+[configure the trusted Lode host](shnir.md). Sign in to that server in Desk
+with PSina. Use the same person in Shnir. From a shared card, follow the
+Lode link and choose **Open in Lode Desk** within 30 seconds. Allow the
+browser to open the registered application.
+
+The read-only window shows the depot, branch, revision, path, full file
+ID and up to 64 KiB. Check the revision above the file. The workspace stays
+on its current branch. Closing the window discards the preview. To open it
+again, start from the card. If access fails, check your connection and
+account, then ask the owner to check the assignment and file permissions.
+
 ## Updates
 
 The app looks for a new version shortly after it starts and once a day. When there is one, a bar at the
