@@ -238,6 +238,13 @@ caches on people's computers, and webhook payloads already sent.
 For the optional managed pilot, see the [PSina installation profile](PSINA.md).
 It identifies the tested core and adapter pair and defines how to check a pinned source.
 
+**Offline profile check (T249).** `lode --json doctor --profile FILE` checks
+the public installation list against the supported Lode profile without
+contacting a server or using stored credentials. It reports declared operations
+and compatibility without exposing file names, URLs, identifiers or secrets.
+It cannot establish the running server's mode, a current sign-in or permission
+to read a resource. The ordinary `lode doctor [URL]` checks remain unchanged.
+
 **Optional PSina policy (T244).** Standalone is the default. A pilot covers the
 selected legacy users and their agents. Managed mode covers the installation,
 including administrators. Prepare local recovery and a verified inventory before

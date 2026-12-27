@@ -61,6 +61,21 @@ external adapter with those binaries directly. Applying the historical
 on the trusted host. See [bridge configuration](ARCHITECTURE.md#4-metadata)
 and [upgrade and recovery](UPGRADING.md).
 
+### Check a profile offline
+
+Save the public installation list as a local JSON file and run
+`lode --json doctor --profile profile.json`. Use the installation list
+itself, without the separate suite selection or credentials. The command
+checks the common v1 fields, unique bindings and the declared Lode versions,
+operations and project mappings. It checks every Lode entry in file order.
+The [JSON report](CLI-JSON.md#lode---json-doctor---profile-file) describes
+the file only. It cannot verify the trusted digest, issuer, installed adapter,
+live depot ID or access to a file. A missing or incompatible profile fails
+the check without changing the configured mode.
+
+The approved M10 profile can pass while pinned reads remain unavailable.
+Do not grant navigation based on this report or a successful sign-in.
+
 ## Who can do what
 
 | Actor | M10 operation | Enforced boundary |
@@ -178,5 +193,5 @@ issuer outage. It does not activate navigation.
 Use `lode --json --version`, `lode --json doctor` and `lode --json whoami`
 to check the build, connectivity and current identity. A successful identity
 check can coexist with a denied path or a replaced depot. Run the exact
-authorized read again before showing a preview. The current doctor report
-does not attest the installation profile or the adapter version.
+authorized read again before showing a preview. Use the offline profile
+check separately to validate the declared versions.

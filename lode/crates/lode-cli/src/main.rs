@@ -62,7 +62,13 @@ enum Command {
     Whoami,
     /// Check the way to a server: DNS, TLS and its certificate, /info, versions and your
     /// sign-in. Exits with 0 when all is well, 2 on warnings only, 1 on a failure.
-    Doctor(cmd::doctor::DoctorArgs),
+    Doctor {
+        #[command(flatten)]
+        checks: cmd::doctor::DoctorArgs,
+        /// Check a local PSina installation profile offline, without checking access.
+        #[arg(long, value_name = "FILE")]
+        profile: Option<PathBuf>,
+    },
     /// Change your own password.
     Passwd(cmd::login::PasswdArgs),
     /// Download file content through a caching proxy in your office.
@@ -169,6 +175,21 @@ enum Command {
 }
 
 async fn run(cli: Cli) -> OpResult<Value> {
+    // The local check must not resolve a server, workspace or stored credentials.
+    if let Some(Command::Doctor {
+        checks,
+        profile: Some(file),
+    }) = &cli.command
+    {
+        if checks.url.is_some() || cli.server.is_some() || cli.insecure || cli.version {
+            return Err(OpError::usage("Use doctor --profile FILE by itself"));
+        }
+        let report = cmd::profile::check(cli.chdir.as_deref(), file)?;
+        if !cli.json {
+            println!("Compatible PSina profile. Sign-in, installed adapter and resource access were not checked.");
+        }
+        return Ok(report);
+    }
     // Already turned into path arguments by `paths_from::expand`.
     let _ = cli.paths_from;
     if let Some(Command::Completions { shell }) = &cli.command {
@@ -200,8 +221,8 @@ async fn run(cli: Cli) -> OpResult<Value> {
         Some(Command::Login(a)) => cmd::login::login(&ctx, a).await,
         Some(Command::Logout) => cmd::login::logout(&ctx).await,
         Some(Command::Whoami) => cmd::login::whoami(&ctx).await,
-        Some(Command::Doctor(a)) => {
-            let v = cmd::doctor::doctor(&ctx, a).await?;
+        Some(Command::Doctor { checks, .. }) => {
+            let v = cmd::doctor::doctor(&ctx, checks).await?;
             let code = cmd::doctor::exit_code(&v);
             if cli.json {
                 let mut doc = json!({ "ok": code != 1 });
@@ -270,7 +291,7 @@ async fn run(cli: Cli) -> OpResult<Value> {
 }
 
 fn wants_json() -> bool {
-    std::env::args().any(|a| a == "--json")
+    std::env::args_os().any(|a| a == "--json")
 }
 
 fn finish(json: bool, result: OpResult<Value>) -> ExitCode {
@@ -318,12 +339,25 @@ fn main_thread() -> ExitCode {
         Ok(a) => a,
         Err(e) => return finish(json, Err(e)),
     };
-    let cli = match Cli::try_parse_from(argv) {
+    let cli = match Cli::try_parse_from(&argv) {
         Ok(c) => c,
         Err(e) => {
             use clap::error::ErrorKind;
-            if json && !matches!(e.kind(), ErrorKind::DisplayHelp | ErrorKind::DisplayVersion) {
-                return finish(true, Err(OpError::usage(e.to_string())));
+            if !matches!(e.kind(), ErrorKind::DisplayHelp | ErrorKind::DisplayVersion) {
+                // Clap can include rejected arguments in its diagnostics.
+                if argv.iter().any(|a| a == "doctor")
+                    && argv.iter().any(|a| {
+                        a == "--profile" || a.as_encoded_bytes().starts_with(b"--profile=")
+                    })
+                {
+                    return finish(
+                        json,
+                        Err(OpError::usage("Use doctor --profile FILE by itself")),
+                    );
+                }
+                if json {
+                    return finish(true, Err(OpError::usage(e.to_string())));
+                }
             }
             e.exit();
         }
