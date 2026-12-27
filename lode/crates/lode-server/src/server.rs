@@ -249,6 +249,11 @@ pub async fn reset_admin(config: &ServerConfig) -> Result<String, ServerError> {
             else {
                 return Ok(false);
             };
+            if tx.psina_managed(admin.id)? {
+                return Err(lode_meta::MetaError::BadValue(
+                    "admin sign-in is managed by PSina".into(),
+                ));
+            }
             tx.delete_tokens_of(admin.id)?;
             tx.set_principal_disabled(admin.id, false)?;
             let scopes = ScopeRegistry::core().all();
@@ -335,6 +340,11 @@ async fn write_admin_password(
             else {
                 return Ok(false);
             };
+            if tx.psina_managed(admin.id)? {
+                return Err(lode_meta::MetaError::BadValue(
+                    "admin sign-in is managed by PSina".into(),
+                ));
+            }
             tx.set_password(admin.id, Some(&hash), change_by)?;
             if reset {
                 tx.delete_tokens_of(admin.id)?;

@@ -630,9 +630,9 @@ async fn find_user(
         .meta()
         .write(move |tx| {
             if let Some(p) = tx.principal_by_sso(&who)? {
-                return Ok(Some(p));
+                return Ok((!tx.psina_managed(p.id)?).then_some(p));
             }
-            if !auto_create {
+            if !auto_create || tx.psina_mode()? != lode_meta::PsinaMode::Standalone {
                 return Ok(None);
             }
             let base = name_from(&who);
@@ -720,6 +720,52 @@ async fn token(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn legacy_sso_cannot_create_a_second_identity_during_cutover() {
+        let dir = tempfile::tempdir().unwrap();
+        crate::init(dir.path()).await.unwrap();
+        let state = crate::open_state(
+            crate::ServerConfig::with_data_dir(dir.path()),
+            std::sync::Arc::new(crate::ManualClock::new(1_800_000_000_000)),
+            vec![],
+        )
+        .await
+        .unwrap();
+        let mut cfg = OidcConfig::new("https://id.example", "lode").unwrap();
+        cfg.auto_create = true;
+        let mut claims = Map::new();
+        claims.insert("email".into(), Value::from("a@example.com"));
+        let id = find_user(&state, &cfg, &claims).await.unwrap().id;
+        for mode in [lode_meta::PsinaMode::Pilot, lode_meta::PsinaMode::Managed] {
+            state
+                .meta()
+                .write(move |tx| {
+                    tx.link_psina(id, "install", "subject")?;
+                    let roster = [id];
+                    tx.set_psina_mode(
+                        mode,
+                        if mode == lode_meta::PsinaMode::Pilot {
+                            &roster
+                        } else {
+                            &[]
+                        },
+                    )
+                })
+                .await
+                .unwrap();
+            assert!(find_user(&state, &cfg, &claims).await.is_err());
+            let mut fresh = Map::new();
+            fresh.insert("email".into(), Value::from("unknown@example.com"));
+            assert!(find_user(&state, &cfg, &fresh).await.is_err());
+            assert!(state
+                .meta()
+                .read(|tx| tx.principal_by_sso("unknown@example.com"))
+                .await
+                .unwrap()
+                .is_none());
+        }
+    }
 
     #[test]
     fn names_from_identities() {

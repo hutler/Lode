@@ -55,6 +55,12 @@ The adapter label identifies that pilot combination. Stock 0.5.4 implements
 ordinary OIDC sign-in and lacks the managed bridge. Verify the actual build
 and adapter before advertising capabilities.
 
+Builds containing T248 already include the core changes from M10. Use the
+external adapter with those binaries directly. Applying the historical
+`core.patch` again would duplicate the changes. The adapter runs separately
+on the trusted host. See [bridge configuration](ARCHITECTURE.md#4-metadata)
+and [upgrade and recovery](UPGRADING.md).
+
 ## Who can do what
 
 | Actor | M10 operation | Enforced boundary |
@@ -101,10 +107,12 @@ The [Shnir resolver](https://github.com/hutler/Shnir/blob/94ce1694fb8b78a7485f94
 also requires `path.read` for source links. M10 does not implement that
 capability. Return `unsupported_operation` for this combination. Do not infer
 it from `revision.read` or forward the reader to a raw blob URL.
+The A10 fixture uses a PSina `path.read` assignment on `assets` to check the
+login session. That assignment alone cannot open a file through the adapter.
 
 ## Pilot acceptance
 
-- On Windows and Linux, run [A10](https://github.com/hutler/PSina/actions/runs/51964924619)
+- On Windows and Linux, run [A10](https://github.com/hutler/PSina/actions/runs/52014376072)
   with SQLite and PostgreSQL. Verify the exact core and adapter, migrations,
   existing authorship, ACLs, shelves, locks and the return to standalone.
 - Reject cross-installation credentials, a different object or path, a revoked

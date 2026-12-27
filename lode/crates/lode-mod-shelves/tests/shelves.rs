@@ -14,6 +14,9 @@ use lode_server::{init, open_state, AppState, Caller, ManualClock, ServerConfig}
 use serde_json::{json, Value};
 use tower::ServiceExt;
 
+#[path = "shelves/psina.rs"]
+mod psina;
+
 struct H {
     state: AppState,
     clock: ManualClock,

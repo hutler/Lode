@@ -4,6 +4,7 @@
 mod caller;
 mod handlers;
 mod password;
+pub(crate) mod psina;
 mod ratelimit;
 mod scopes;
 mod sso;

@@ -21,6 +21,9 @@ use crate::perm::DepotAccess;
 use crate::read::{self, FileChange, FileContent, ReadableRev, View, Visibility};
 use crate::state::AppState;
 
+mod psina;
+pub use psina::{PsinaPeer, PsinaWork};
+
 /// The context handed to a module: its name and the server's public services.
 #[derive(Clone)]
 pub struct ModuleCtx {

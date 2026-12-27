@@ -8,6 +8,7 @@
 
 mod db;
 mod mcp;
+mod psina;
 
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
@@ -340,6 +341,21 @@ fn shelf_provenance(caller: &Caller, given: Option<Provenance>) -> Provenance {
     p
 }
 
+/// Store the proposal and its ordinary Lode event in the caller's transaction.
+fn insert_proposal(tx: &WriteTx<'_>, shelf: &NewShelf<'_>) -> Result<Loaded, MetaError> {
+    let id = db::insert_shelf(tx.conn(), shelf)?;
+    let row = db::shelf(tx.conn(), shelf.depot, id)?
+        .ok_or_else(|| MetaError::NotFound("new shelf".into()))?;
+    let loaded = Loader::new(tx).load(row, true)?;
+    tx.append_outbox(
+        Some(shelf.depot),
+        "shelf.created",
+        &event_data(&loaded, None),
+        shelf.now,
+    )?;
+    Ok(loaded)
+}
+
 /// Creates a shelf owned by `caller` (see `POST вЂ¦/shelves`). The caller must have passed
 /// the scope check.
 pub async fn create_shelf(
@@ -375,8 +391,8 @@ pub async fn create_shelf(
         .meta()
         .store()
         .write(move |tx| {
-            let id = db::insert_shelf(
-                tx.conn(),
+            insert_proposal(
+                tx,
                 &NewShelf {
                     depot: depot_id,
                     branch_id: branch.id.0,
@@ -389,18 +405,6 @@ pub async fn create_shelf(
                     now,
                 },
             )
-            .map_err(sql_error)?;
-            let row = db::shelf(tx.conn(), depot_id, id)
-                .map_err(sql_error)?
-                .ok_or_else(|| MetaError::NotFound("new shelf".into()))?;
-            let loaded = Loader::new(tx).load(row, true)?;
-            tx.append_outbox(
-                Some(depot_id),
-                "shelf.created",
-                &event_data(&loaded, None),
-                now,
-            )?;
-            Ok(loaded)
         })
         .await?;
     ctx.notify_events();
@@ -978,6 +982,8 @@ impl Module for Shelves {
                 .route(paths::SHELVES, get(list).post(create))
                 .route(paths::SHELF, get(show).put(replace).delete(remove))
                 .route(paths::SHELF_SUBMIT, post(submit))
+                .route("/_psina/work", post(psina::work))
+                .route("/_psina/receipt", post(psina::receipt))
                 .with_state(ctx),
         )
     }

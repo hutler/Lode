@@ -15,7 +15,7 @@ use axum::Router;
 use lode_core::{DepotId, ObjectId};
 use lode_meta::{MetaError, Migration, Reads, WriteTx};
 
-pub use ctx::{Auth, Blobs, Commits, Depots, Meta, ModuleCtx};
+pub use ctx::{Auth, Blobs, Commits, Depots, Meta, ModuleCtx, PsinaPeer, PsinaWork};
 
 use crate::auth::Caller;
 use crate::commit::{CommitCtx, CommittedCtx};

@@ -1,0 +1,67 @@
+name: Lode PSina core acceptance
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - ".github/workflows/lode-psina.yml"
+      - "lode/crates/lode-meta/**"
+      - "lode/crates/lode-server/src/auth/**"
+      - "lode/crates/lode-server/src/module/ctx/**"
+      - "lode/crates/lode-mod-shelves/**"
+
+permissions:
+  contents: read
+
+jobs:
+  core:
+    name: A10 core on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, ubuntu-24.04]
+    defaults:
+      run:
+        shell: bash
+    env:
+      CARGO_INCREMENTAL: 0
+      CARGO_PROFILE_DEV_DEBUG: 0
+      CARGO_PROFILE_TEST_DEBUG: 0
+      PSINA_MAINTENANCE: '1'
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          repository: hutler/PSina
+          ref: 6d813f77055237942dd6a4f6346d32f5f1a4780e
+          path: psina-lab
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Build the integrated Lode binaries
+        working-directory: lode
+        run: |
+          git rev-parse HEAD HEAD:lode HEAD:lode/crates
+          cargo build --locked --quiet --bin lode --bin loded
+          target/debug/lode --version
+          target/debug/loded --version
+          sha256sum target/debug/lode{,d}${{ runner.os == 'Windows' && '.exe' || '' }}
+      - name: Build the pinned PSina test server and adapter
+        working-directory: psina-lab
+        run: |
+          git rev-parse HEAD HEAD:adapters/lode
+          npm ci --ignore-scripts --no-audit --no-fund
+          cargo build --quiet --locked --example lab-cert --bin psina
+      - name: Upgrade SQLite and PostgreSQL and copy identity state
+        working-directory: psina-lab
+        run: LODE_SOURCE=../lode node scripts/test-lode-migration.mjs
+      - name: Check sign-in, ACLs, exact revisions, agent shelves, revocation and recovery
+        working-directory: psina-lab
+        run: LODE_BIN=../lode/target/debug node scripts/test-lode.mjs

@@ -101,6 +101,20 @@ fn compile(rows: Vec<AclRow>, epoch: u64) -> RuleSet {
 }
 
 impl Permissions {
+    /// Evaluate an exact operation in the transaction which will record its effect.
+    /// A broken rule (including a deny) invalidates the entire decision.
+    pub(crate) fn in_transaction(
+        tx: &dyn Reads,
+        depot: DepotId,
+    ) -> lode_meta::Result<Option<Self>> {
+        let rows = tx.acl_for_depot(depot)?;
+        let count = rows.len();
+        let set = compile(rows, tx.access_epoch()?);
+        Ok((set.rules.len() == count).then(|| Self {
+            current: RwLock::new(Arc::new(set)),
+        }))
+    }
+
     /// Loads the rules.
     pub async fn load(meta: &MetaStore) -> lode_meta::Result<Self> {
         let p = Self::default();
