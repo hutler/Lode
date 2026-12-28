@@ -2297,6 +2297,24 @@ async fn links_handed_to_the_app(world: &World) {
     let r = w.global::<Reading>();
     let l = w.global::<Links>();
 
+    // A Shnir launch cannot fall back to history or check out, even on a
+    // machine with an open workspace. Never echo an untrusted query.
+    let launch = "lode://shnir/0123456789abcdef0123456789abcdef";
+    w.invoke_link_arrived(launch.into());
+    until("missing Shnir binding", || {
+        l.get_preview_status().contains("unavailable")
+    })
+    .await;
+    assert_eq!(w.get_dialog(), Dialog::Shnir);
+    assert!(l.get_preview_content().is_empty() && l.get_preview_path().is_empty());
+    w.invoke_link_arrived(format!("{launch}?path=private").into());
+    assert_eq!(w.get_dialog(), Dialog::Shnir);
+    assert!(!l.get_preview_status().contains("private"));
+    assert!(l.get_link().text.is_empty());
+    click(&w, "Close");
+    assert_eq!(w.get_dialog(), Dialog::None);
+    assert_eq!(w.get_workspaces().row_count(), 0);
+
     // A link that is not one of the forms is refused, and nothing opens.
     w.invoke_link_arrived("lode://lode.example.com/story".into());
     assert_eq!(w.get_dialog(), Dialog::LinkRefused);

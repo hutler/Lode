@@ -8,7 +8,7 @@ export { AssetSearch }
 import { Validation, ValidationRow, ValidationPanel } from "validation.slint";
 export { Validation, ValidationRow }
 import { Button, LineEdit, ListView, ProgressIndicator, Palette, ScrollView, HorizontalBox, VerticalBox } from "std-widgets.slint";
-import { Links, LinkChoice, LinkState, RefusedLinkDialog, ChooseWorkspaceDialog, NoWorkspaceDialog } from "links.slint";
+import { Links, LinkChoice, LinkState, RefusedLinkDialog, ChooseWorkspaceDialog, NoWorkspaceDialog, ShnirDialog } from "links.slint";
 import { Connection, ConnectionDialog } from "connection.slint";
 export { Connection }
 import { Updates, UpdateOffer, UpdateSettings, UpdateBanner, UpdateSettingsPanel } from "updates.slint";
@@ -60,7 +60,7 @@ export struct WorkspaceTab {
     server-url: string,
 }
 
-export enum Dialog { none, asset-search, connection, validation, sign-in, check-out, about, new-changelist, rename-changelist, commit-changelist, delete-changelist, revert, move-to, messages, lock, confirm, shelve, submit-shelf, unshelved, branches, new-branch, merge, outcome, link-refused, link-choose, link-none }
+export enum Dialog { none, asset-search, connection, validation, sign-in, check-out, about, new-changelist, rename-changelist, commit-changelist, delete-changelist, revert, move-to, messages, lock, confirm, shelve, submit-shelf, unshelved, branches, new-branch, merge, outcome, link-refused, link-choose, link-none, shnir }
 
 /// A tab of the window's title strip: Workspaces, then one per open workspace.
 component Tab inherits Rectangle {
@@ -1153,6 +1153,12 @@ export component AppWindow inherits Window {
             messages: root.recent-messages;
             pick(m) => { root.use-message(m); }
             close => { root.close-dialog(); }
+        }
+        if root.dialog == Dialog.shnir: ShnirDialog {
+            width: min(parent.width - 48px, Links.preview-title == "" ? 470px : 780px);
+            height: Links.preview-title == "" ? self.preferred-height : min(parent.height - 48px, 560px);
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
         }
         if root.dialog == Dialog.link-refused: RefusedLinkDialog {
             x: (parent.width - self.width) / 2;

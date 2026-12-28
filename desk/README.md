@@ -32,7 +32,8 @@ settle without fixing Desk in the same change, and Desk follows when it is ready
 The boundary: Desk uses only the public operations of `lode-ops` (`cmd::*`, `context`,
 `output`, `error`, `links`) and the JSON documents they return (the same as `lode --json`, described in
 `lode/docs/CLI-JSON.md`), plus `lode_client::ServerUrl`, `lode_core::PathGlobSet` and
-`lode_core::LodeConfig` for branch policy and the validation script list. Every call
+`lode_core::LodeConfig` for branch policy and the validation script list, and
+`lode_core::DepotPath` to validate source coordinates. Every call
 into `lode-ops` goes through `src/desk.rs`. Core tests and benches are not Desk's business, and
 the core never depends on Desk.
 
@@ -66,6 +67,10 @@ Slint is used under the Slint Royalty-free License 2.0; the About dialog carries
 asks for. See [THIRD-PARTY.md](THIRD-PARTY.md).
 
 ## `lode://` links
+
+The optional [Shnir preview](docs/shnir.md) uses a separate Desk launch
+with a one-use ID and a preconfigured trusted host. It opens a read-only
+preview without using a workspace. The ordinary links below are unchanged.
 
 "Copy link" on a revision, on a file in a revision or in a file's history, and on a shelf copies
 a link another person can open in their Lode Desk:

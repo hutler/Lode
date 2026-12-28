@@ -2,7 +2,7 @@
 // link handed to the app: refused, which workspace, or none yet. The rules are in src/links.rs;
 // src/app/outside.rs decides which dialog shows.
 
-import { Button, ListView, Palette } from "std-widgets.slint";
+import { Button, ListView, Palette, TextEdit } from "std-widgets.slint";
 import { Card, Muted, Title, Badge } from "parts.slint";
 
 /// A workspace that can open the link.
@@ -25,6 +25,12 @@ export struct LinkState {
 }
 
 export global Links {
+    in-out property <string> preview-status;
+    in-out property <string> preview-title;
+    in-out property <string> preview-path;
+    in-out property <string> preview-object;
+    in-out property <string> preview-size;
+    in-out property <string> preview-content;
     in-out property <LinkState> link;
     in property <[LinkChoice]> choices;
     /// What was copied last, as `target` names it ("" when the note has gone); its button
@@ -40,6 +46,60 @@ export global Links {
     callback copy-file(string, int);
     callback copy-shelf(int);
     callback close();
+}
+
+export component ShnirDialog inherits Card {
+    accessible-role: groupbox;
+    accessible-label: "Pinned source from Shnir";
+    VerticalLayout {
+        padding: 22px;
+        spacing: 10px;
+        HorizontalLayout {
+            spacing: 12px;
+            Title { text: "Pinned source"; }
+            Muted { text: "Shnir"; }
+            Rectangle { horizontal-stretch: 1; }
+            Muted { text: Links.preview-size; }
+        }
+        if Links.preview-status != "": Text {
+            text: Links.preview-status;
+            wrap: word-wrap;
+            color: Palette.foreground;
+            accessible-role: text;
+            accessible-label: "Source access";
+            accessible-value: self.text;
+        }
+        if Links.preview-title != "": VerticalLayout {
+            vertical-stretch: 1;
+            spacing: 7px;
+            Text {
+                text: Links.preview-title;
+                font-weight: 600;
+                color: Palette.foreground;
+                overflow: elide;
+            }
+            Text {
+                text: Links.preview-path;
+                color: Palette.foreground;
+                overflow: elide;
+                accessible-role: text;
+                accessible-label: "Source path";
+                accessible-value: self.text;
+            }
+            TextEdit {
+                text: Links.preview-content;
+                read-only: true;
+                vertical-stretch: 1;
+                font-family: "monospace";
+                accessible-label: "Read-only source";
+            }
+            Muted { text: "Object " + Links.preview-object; font-family: "monospace"; wrap: char-wrap; }
+        }
+        HorizontalLayout {
+            alignment: end;
+            Button { text: "Close"; primary: true; clicked => { Links.close(); } }
+        }
+    }
 }
 
 /// "Copy link", then "Copied" for a moment.

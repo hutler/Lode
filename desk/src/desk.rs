@@ -256,6 +256,42 @@ impl Desk {
         Ok(self.ctx(&self.home, None)?.server_url(None)?.to_string())
     }
 
+    /// Open using only the current stored login for the exact configured host.
+    /// A workspace, LODE_SERVER or an agent's LODE_TOKEN_FILE cannot select it.
+    pub(crate) async fn shnir_preview(
+        &self,
+        id: String,
+    ) -> Result<crate::shnir::Preview, crate::shnir::Failure> {
+        use crate::shnir::{Binding, Failure};
+        let ctx = self
+            .ctx(&self.home, None)
+            .map_err(|_| Failure::Unsupported)?;
+        run_op(move || async move {
+            let open = async {
+                let binding = Binding::load(&ctx.config_dir)?;
+                let server = ctx
+                    .parse_server(&binding.origin)
+                    .map_err(|_| Failure::Unsupported)?;
+                let login = || {
+                    ctx.credentials()
+                        .load(&server)
+                        .ok()
+                        .flatten()
+                        .ok_or(Failure::SignIn)
+                };
+                let token = login()?;
+                let result = binding.read(&id, &token).await?;
+                if token != login()? || binding != Binding::load(&ctx.config_dir)? {
+                    return Err(Failure::Denied);
+                }
+                Ok(result)
+            };
+            Ok(open.await)
+        })
+        .await
+        .unwrap_or(Err(Failure::Denied))
+    }
+
     /// The persistent download proxy for an address, before environment overrides.
     pub fn saved_proxy(&self, server: &str) -> Result<String, ErrorView> {
         let ctx = self.ctx(&self.home, None)?;
